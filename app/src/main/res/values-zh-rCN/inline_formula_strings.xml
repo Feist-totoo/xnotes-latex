@@ -7,4 +7,5 @@
     <string name="image_cut_inline_help">直接在图片上拉出直线，检查两侧蒙版后确认切分。</string>
     <string name="image_cut_apply">确认切分</string>
     <string name="math_inline_settings_hint">通过白板顶部 Σ 按钮开启或关闭停笔转公式。</string>
+    <string name="math_manage_packs">学科包管理</string>
 </resources>

@@ -466,21 +466,7 @@ class FormulaWorkflowTest {
         }
     }
 
-    private fun showPreview() {
-        // Editing opens the IME and shortens the dialog's scroll viewport. Dismiss it
-        // as a user would before inspecting the entire preview, then scroll to it.
-        val imeVisible = androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-            ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
-        if (imeVisible) InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
-        compose.waitUntil(5000) {
-            androidx.core.view.ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
-                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) != true
-        }
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.formula_preview))
-            .performScrollTo().assertIsDisplayed()
-    }
-
-    @Test fun lassoManualFormulaInsertDragEditAndUndo() {
+    @Test fun lassoDirectFormulaDragEditAndUndo() {
         compose.waitForIdle()
         val ed = editor()
         val ink = handwriting()
@@ -495,44 +481,16 @@ class FormulaWorkflowTest {
             assertEquals(ink.toSet(), ed.controller.selectedItems().toSet())
         }
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.formula_convert)).performClick()
-        val insert = compose.activity.getString(R.string.formula_insert)
-        compose.onNodeWithTag("offline-settings").assertExists()
-        compose.onNodeWithText(insert).assertIsNotEnabled()
-        assertEquals("Opening the dialog must not submit handwriting", "", compose.onNode(hasSetTextAction()).fetchSemanticsNode()
-            .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
-        val recognized = "x=1"
-        compose.onNode(hasSetTextAction()).performTextReplacement(recognized)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText(insert) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        showPreview()
-        screenshot("formula-dialog.png")
-        val catalog = com.xnotes.platform.FormulaPacks.load(compose.activity)
-        val beforePacks = com.xnotes.platform.FormulaPacks.selected(compose.activity, catalog)
-        val packButton = compose.activity.getString(R.string.formula_packs_count, beforePacks.size)
-        compose.onNodeWithText(packButton).performScrollTo().performClick()
-        val quantum = catalog.first()
-        val chinese = compose.activity.resources.configuration.locales[0].language == "zh"
-        compose.onNode(hasSetTextAction()).performTextReplacement("x=2")
-        compose.onAllNodesWithText(quantum.name(chinese)).onFirst().performScrollTo().performClick()
-        assertEquals("Switching packages must preserve manual edits", "x=2", compose.onNode(hasSetTextAction()).fetchSemanticsNode()
-            .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text)
-        assertEquals(beforePacks.contains(quantum.id).not(), com.xnotes.platform.FormulaPacks.selected(compose.activity, catalog).contains(quantum.id))
-        screenshot("formula-subject-packs.png")
-        // Restore the persisted selection through the same UI before continuing.
-        compose.onAllNodesWithText(quantum.name(chinese)).onFirst().performScrollTo().performClick()
-        compose.onNodeWithText(if (chinese) "管理 / 下载" else "Manage / download").performScrollTo().performClick()
-        compose.onNodeWithText(if (chinese) "学科包管理" else "Subject pack manager").assertIsDisplayed()
-        screenshot("formula-pack-manager.png")
-        compose.onNodeWithText(if (chinese) "完成" else "Done").performClick()
-        compose.onNodeWithText(packButton).performScrollTo().performClick()
-        compose.onNode(hasSetTextAction()).performTextReplacement(recognized)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText(insert) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(insert).performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        lateinit var recognized: String
         compose.waitUntil(15_000) { ed.state.document.pages.first().items.filterIsInstance<ImageItem>().any { it.formula != null } }
         lateinit var block: ImageItem
         compose.runOnIdle {
             val items = ed.state.document.pages.first().items
             block = items.filterIsInstance<ImageItem>().single()
-            assertEquals(recognized, block.formula!!.latex)
+            recognized = block.formula!!.latex
+            assertTrue(recognized.isNotBlank())
+            assertNotNull(block.formula!!.ink)
             assertTrue(items.contains(neighbour))
             assertFalse(items.any { it in ink })
             val original = block.rect
@@ -558,20 +516,8 @@ class FormulaWorkflowTest {
         }
     }
 
-    @Test fun closingDialogNeverChangesInkAndInvalidSourceCannotCommit() {
-        compose.waitForIdle()
-        val ed = editor()
+    @Test fun invalidSourceCannotCommit() {
         val ink = handwriting()
-        compose.runOnIdle { ed.newNote() }
-        compose.runOnIdle {
-            ed.state.document.pages.first().items.addAll(ink)
-            ed.state.refreshAllInk()
-            ed.controller.selectPlaced(0, ink)
-        }
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.formula_convert)).performClick()
-        compose.onNodeWithText(compose.activity.getString(R.string.cancel)).performClick()
-        compose.runOnIdle { assertEquals(ink, ed.state.document.pages.first().items.toList()) }
-        // Validation is independent of OCR success and never replaces the original ink.
         val draft = FormulaDraft(ink, compose.activity.cacheDir) { _, _ -> error("Must not commit") }
         assertThrows(IllegalArgumentException::class.java) { draft.render("\\frac{x}{") }
         assertThrows(IllegalArgumentException::class.java) { draft.render("\\thisCommandDoesNotExist{x}") }

@@ -239,6 +239,7 @@ fun SelectionMenu(
             if (restores) ActionIcon(XnotesIcons.undo, "修改原笔记") { editDraft = host.createFormulaDraft() }
             if (formulas) {
                 ActionIcon(androidx.compose.material.icons.Icons.Outlined.Functions, stringResource(R.string.formula_convert)) {
+                    if (formulaDraft != null) return@ActionIcon
                     val draft = host.createFormulaDraft()
                     if (draft?.originalFormula != null) editDraft = draft else formulaDraft = draft
                 }
@@ -359,7 +360,7 @@ fun SelectionMenu(
         }
     }
     editDraft?.let { draft -> FormulaInkEditor(draft, host.selectionMenuRect) { editDraft = null } }
-    formulaDraft?.let { draft -> FormulaDialog(draft) { formulaDraft = null } }
+    formulaDraft?.let { draft -> DirectFormulaConversion(draft) { formulaDraft = null } }
 }
 
 /** The Arrange menu's rows, top of the stack first. */

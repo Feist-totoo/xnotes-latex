@@ -21,6 +21,7 @@ fun OfflineMathPreferences() {
     val scope = rememberCoroutineScope()
     val status by OfflineMathModel.status.collectAsState()
     var config by remember { mutableStateOf(OfflineMathSettings.load(context)) }
+    var managingPacks by remember { mutableStateOf(false) }
     val installed = remember(status) { OfflineMathModel.installed(context) }
     fun save(next: OfflineMathConfig) { config = next; OfflineMathSettings.save(context, next) }
     Column(Modifier.fillMaxWidth().testTag("offline-math-preferences"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -54,6 +55,8 @@ fun OfflineMathPreferences() {
             Checkbox(checked = config.useSubjectPacks, onCheckedChange = { save(config.copy(useSubjectPacks = it)) })
             Text(stringResource(R.string.math_subjects))
         }
+        TextButton(onClick = { managingPacks = true }) { Text(stringResource(R.string.math_manage_packs)) }
+        if (managingPacks) FormulaPackManager("", onChanged = {}, onDismiss = { managingPacks = false })
         Text(stringResource(R.string.math_accuracy_note), style = MaterialTheme.typography.bodySmall)
     }
 }
