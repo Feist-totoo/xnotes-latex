@@ -21,8 +21,26 @@ class FormulaRecognitionTest {
         assertSame(b,FormulaCandidateRanking.rank(listOf(plain,b),listOf(pack()),false).candidates.first())
     }
 
+    @Test fun contextOnlyTipsVisuallyCloseLettersInsideTheSameFunction() {
+        val vocab = listOf("<end>", "<mask>", "", "c", "o", "s", "0", "^{")
+        val bias = FormulaSymbolBias(mapOf("c o s" to .85f), vocab)
+        fun read(middleScore: Float, modifier: Long = 2, suffix: Long = 5): Long {
+            val symbols = longArrayOf(3, 6, suffix, 0)
+            val logits = FloatArray(symbols.size * vocab.size) { -10f }
+            logits[vocab.size + 6] = 1f
+            logits[vocab.size + 4] = middleScore
+            bias.apply(symbols, longArrayOf(2, modifier, 2, 2), booleanArrayOf(false,true,false,false),
+                0, symbols.size, logits, vocab.size)
+            return symbols[1]
+        }
+        assertEquals(4L, read(.4f))
+        assertEquals(6L, read(-.2f))
+        assertEquals(6L, read(.4f, modifier = 7))
+        assertEquals(6L, read(.4f, suffix = 3))
+    }
+
     @Test fun incompatibleOrUnboundedStatisticsCannotAffectRecognition() {
-        for (bad in listOf(data().put("engine","executable"),data().put("strength",100),data().put("maxVisualGap",1),
+        for (bad in listOf(data().put("symbolBias",JSONObject().put("x",4)),data().put("engine","executable"),data().put("strength",100),data().put("maxVisualGap",1),
             data().put("vocabularySha256","other"),data().put("pairs",org.json.JSONArray("[[3,4,1],[3,4,2]]")))) {
             assertThrows(IllegalArgumentException::class.java) { FormulaRecognitionPrior.parse(bad) }
         }

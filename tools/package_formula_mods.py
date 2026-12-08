@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="v0.9.8-latex.5-full")
+    parser.add_argument("--tag", default="v0.9.8-latex.16-subject-weights")
     parser.add_argument("--output", type=Path, default=ROOT / "build/releases")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

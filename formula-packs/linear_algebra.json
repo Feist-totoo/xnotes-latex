@@ -5,7 +5,7 @@
   "minAppVersionCode": 73,
   "license": "AGPL-3.0",
   "id": "linear_algebra",
-  "version": 3,
+  "version": 4,
   "nameZh": "线性代数",
   "nameEn": "Linear algebra",
   "reviewZh": "矩阵行列、转置与下标",
@@ -51,7 +51,13 @@
     "\\begin{array}": 3,
     "\\det": 5,
     "^{T}": 3,
-    "^{-1}": 1
+    "^{-1}": 1,
+    "\\vec": 4,
+    "\\lambda": 2,
+    "\\vdots": 3,
+    "det(": 4,
+    "\\begin{vmatrix}": 6,
+    "A^{T}": 4
   },
   "recognition": {
     "engine": "gryphone-sat-q8-v1",
@@ -14603,6 +14609,20 @@
     "license": "CC-BY-NC-SA-4.0",
     "attribution": "Google LLC; derived symbol/structure statistics for xnotes. No evaluation samples used.",
     "scoring": "masked-quarter-v1",
-    "kind": "symbol-bigram-v1"
+    "kind": "symbol-bigram-v1",
+    "symbolBias": {
+      "\\begin{matrix}": 0.55,
+      "\\end{matrix}": 0.55,
+      "\\vec": 0.55,
+      "\\lambda": 0.55,
+      "\\alpha": 0.55,
+      "\\beta": 0.55,
+      "&": 0.55,
+      "\\\\": 0.55,
+      "\\vdots": 0.55,
+      "\\cdot": 0.55,
+      "\\perp": 0.55,
+      "d e t": 0.85
+    }
   }
 }

@@ -36,6 +36,15 @@ def tables(packs):
         out[p['id']]=np.log((c+.25)/(c.sum(-1,keepdims=True)+.25*287))
     return out
 
+def symbol_bonus(source, weights):
+    sequence = tokens(source)
+    support = 0.
+    for phrase, weight in weights.items():
+        pattern = tokens(phrase)
+        if any(sequence[i:i+len(pattern)] == pattern for i in range(len(sequence)-len(pattern)+1)):
+            support += weight
+    return min(.012, .003 * support)
+
 def rerank(candidates,packs):
     ordered=sorted(candidates,key=lambda c:c['visual_score'],reverse=True)
     if not ordered:return [],None
@@ -48,7 +57,7 @@ def rerank(candidates,packs):
         if not c['symbols']:prior=-20.
         elif p.get('kind')=='symbol-bigram-v1':prior=float(np.mean(table[[0]+c['symbols'],c['symbols']+[0]]))
         else:prior=float(np.mean(table[c['symbols'],c['modifiers']]))
-        return c['visual_score']+p['strength']*prior
+        return c['visual_score']+p['strength']*prior+symbol_bonus(c['latex'],p.get('symbolBias',{}))
     return sorted(ordered,key=score,reverse=True),subject
 
 def main():

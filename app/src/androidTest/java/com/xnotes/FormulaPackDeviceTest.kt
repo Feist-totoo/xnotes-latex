@@ -18,7 +18,7 @@ class FormulaPackDeviceTest {
         assertEquals(10, packs.size)
         val previous = FormulaPacks.selected(context, packs)
         assertEquals(setOf("school_math", "calculus", "linear_algebra"), previous)
-        assertEquals(3, packs.single { it.id == "calculus" }.version)
+        assertEquals(4, packs.single { it.id == "calculus" }.version)
         try {
             val choice = setOf("calculus", "electromagnetism", "quantum")
             FormulaPacks.save(context, choice)
@@ -53,7 +53,7 @@ class FormulaPackDeviceTest {
         FormulaPacks.save(context, setOf("school_math"))
         context.getSharedPreferences("formula-packs", 0).edit().putBoolean("recognition-v2", true).apply()
         val upgraded = FormulaPacks.load(context)
-        assertEquals(3, upgraded.single { it.id == "calculus" }.version)
+        assertEquals(4, upgraded.single { it.id == "calculus" }.version)
         assertEquals(setOf("school_math"), FormulaPacks.selected(context, upgraded))
         assertFalse("A v4 core-pack uninstall must survive the full-bundle upgrade", upgraded.any { it.id == "linear_algebra" })
         FormulaPacks.installBundled(context, "linear_algebra")

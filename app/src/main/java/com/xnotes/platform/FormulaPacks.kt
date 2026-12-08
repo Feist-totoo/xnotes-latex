@@ -17,18 +17,18 @@ data class FormulaPackEntry(val id: String, val version: Int, val nameZh: String
 
 /** Package storage only. The recognizer has no dependency on this downloader. */
 object FormulaPacks {
-    const val INDEX_URL = "https://github.com/Feist-totoo/xnotes-latex/releases/download/v0.9.8-latex.5-full/formula-packs-index.json"
+    const val INDEX_URL = "https://github.com/Feist-totoo/xnotes-latex/releases/download/v0.9.8-latex.16-subject-weights/formula-packs-index.json"
     private fun directory(context: Context) = File(context.noBackupFilesDir, "formula-packs").apply { mkdirs() }
     private fun preferences(context: Context) = context.getSharedPreferences("formula-packs", Context.MODE_PRIVATE)
 
     @Synchronized fun load(context: Context): List<FormulaPack> {
         val folder = directory(context)
         val prefs = preferences(context)
-        if (!prefs.getBoolean("full-bundle-v5", false)) {
+        if (!prefs.getBoolean("subject-bias-v4", false)) {
             val selected = prefs.getStringSet("selected", setOf("school_math", "calculus", "linear_algebra")).orEmpty().toSet()
             val removed = prefs.getStringSet("removed-bundled", emptySet()).orEmpty().toMutableSet()
             // A missing previously bootstrapped v4 core pack was deliberately removed.
-            if (prefs.getBoolean("recognition-v2", false)) for (id in listOf("calculus", "linear_algebra")) {
+            if (prefs.getBoolean("recognition-v2", false) || prefs.getBoolean("full-bundle-v5", false)) for (id in listOf("calculus", "linear_algebra")) {
                 if (!File(folder, "$id.xformula").exists()) removed.add(id)
             }
             for (entry in bundledCatalog(context)) {
@@ -40,7 +40,7 @@ object FormulaPacks {
             // Include all ten resources without silently enabling new subjects on upgrade.
             save(context, selected)
             atomicWrite(File(folder, "index.json"), context.assets.open("formula-packs/index.json").use { it.readBytes() })
-            prefs.edit().putStringSet("removed-bundled", removed).putBoolean("full-bundle-v5", true).apply()
+            prefs.edit().putStringSet("removed-bundled", removed).putBoolean("full-bundle-v5", true).putBoolean("subject-bias-v4", true).apply()
         }
         return folder.listFiles().orEmpty().filter { it.extension == "xformula" }.mapNotNull {
             runCatching { require(it.length() <= FormulaPack.MAX_BYTES); FormulaPack.parse(it.readBytes()) }.getOrNull()

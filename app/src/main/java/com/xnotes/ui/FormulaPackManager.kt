@@ -66,7 +66,7 @@ fun FormulaPackManager(source: String, onChanged: () -> Unit, onDismiss: () -> U
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (chinese) "十个编辑辅助包已内置，可分别启停、卸载和离线恢复。可主动从 GitHub Releases 下载更新；下载学科包不上传笔迹。" else "All ten editing packs are included. Enable, remove or restore them offline. Optional GitHub updates do not upload handwriting.")
-                Text(if (chinese) "高数、线代 v3 包含符号序列统计，其余包提供编辑辅助。统计数据源于 Google MathWriting，遵循 CC BY-NC-SA 4.0（非商业、署名、相同方式共享）。" else "Calculus and linear algebra v3 include symbol sequence statistics; other packs assist editing. Statistics derived from Google MathWriting: CC BY-NC-SA 4.0 (noncommercial, attribution, share-alike).", style = MaterialTheme.typography.bodySmall)
+                Text(if (chinese) "高数、线代 v4 包含常用符号解码权重和符号序列统计，其余包提供编辑辅助。统计数据源于 Google MathWriting，遵循 CC BY-NC-SA 4.0（非商业、署名、相同方式共享）。" else "Calculus and linear algebra v4 include symbol decoding weights and sequence statistics; other packs assist editing. Statistics derived from Google MathWriting: CC BY-NC-SA 4.0 (noncommercial, attribution, share-alike).", style = MaterialTheme.typography.bodySmall)
                 Row {
                     TextButton(enabled = !busy, onClick = { operation { entries = FormulaPacks.refreshCatalog(context) } }) {
                         Text(if (chinese) "刷新 Release 目录" else "Refresh release catalog")

@@ -103,7 +103,13 @@ object OfflineMathRecognizer {
     private fun recognizeLayout(context: Context, folder: File, pixels: FloatArray, strokes: List<List<Pt>>?,
         started: Long, cancelled: AtomicBoolean, config: OfflineMathConfig): OfflineMathRecognition {
         val layout = strokes?.let(LongInkLayout::find)
-        fun read(input: FloatArray) = infer(context, folder, input, started, cancelled, config)
+        val packs = if (config.useSubjectPacks) {
+            val catalog = FormulaPacks.load(context)
+            val selected = FormulaPacks.selected(context, catalog)
+            catalog.filter { it.id in selected && it.recognition != null }
+        } else emptyList()
+        val automatic = FormulaPacks.automatic(context)
+        fun read(input: FloatArray) = infer(context, folder, input, started, cancelled, config, packs, automatic)
         var attempts = 0
         fun readPart(ink: List<List<Pt>>, depth: Int): OfflineMathRecognition {
             if (++attempts > 12 || depth > 3) throw IncompleteFormula()
@@ -163,7 +169,7 @@ object OfflineMathRecognizer {
     }
 
     private fun infer(context: Context, folder: File, pixels: FloatArray, started: Long, cancelled: AtomicBoolean,
-        config: OfflineMathConfig): OfflineMathRecognition {
+        config: OfflineMathConfig, packs: List<FormulaPack>, automatic: Boolean): OfflineMathRecognition {
         val BEAMS = config.mode.beams
         val STEPS = config.mode.steps
         if (engineThreads != config.threads) unload()
@@ -195,6 +201,18 @@ object OfflineMathRecognizer {
         var symbolLogits = FloatArray(0)
         var modifierLogits = FloatArray(0)
         val visualScores = DoubleArray(BEAMS)
+        var bias: FormulaSymbolBias? = null
+        val hasBias = packs.any { it.recognition?.symbolBias?.isNotEmpty() == true }
+        fun latex(offset: Int, count: Int): String {
+            val tokens = ArrayList<String>()
+            for (i in offset until offset + count) {
+                val modifier = model.vocabulary[modifiers[i].toInt()]
+                tokens.addAll(modifier.filter { it in "{^_" }.map { it.toString() })
+                tokens.add(model.vocabulary[symbols[i].toInt()])
+                tokens.addAll(modifier.filter { it == '}' }.map { it.toString() })
+            }
+            return LatexSource.clean(tokens.joinToString(" "))
+        }
         fun decoder(s: LongArray, m: LongArray, keys: OnnxTensor, values: OnnxTensor): Pair<FloatArray, FloatArray> {
             OnnxTensor.createTensor(environment, LongBuffer.wrap(s), longArrayOf(BEAMS.toLong(), LENGTH.toLong())).use { st ->
                 OnnxTensor.createTensor(environment, LongBuffer.wrap(m), longArrayOf(BEAMS.toLong(), LENGTH.toLong())).use { mt ->
@@ -222,12 +240,31 @@ object OfflineMathRecognizer {
                     checkpoint()
                     val logits = decoder(symbols,modifiers,keys,values)
                     symbolLogits=logits.first;modifierLogits=logits.second
+                    val eligible = if (hasBias && step >= STEPS / 2 && (step == STEPS / 2 || bias != null))
+                        BooleanArray(symbols.size) { symbols[it] == 1L } else null
                     for ((ids, output) in listOf(symbols to symbolLogits, modifiers to modifierLogits)) {
                         for (i in ids.indices) if (ids[i] == 1L) {
                             val offset = i * VOCAB
                             var best = 0
                             for (j in 1 until VOCAB) if (output[offset+j] > output[offset+best]) best = j
                             ids[i] = best.toLong()
+                        }
+                    }
+                    if (eligible != null) {
+                        if (step == STEPS / 2) {
+                            val count = (0 until LENGTH).firstOrNull { symbols[it] == 0L || modifiers[it] == 0L } ?: LENGTH
+                            val primary = if (automatic) FormulaPackRouter.recommend(latex(0, count), packs).firstOrNull()?.id else null
+                            val weights = mutableMapOf<String, Float>()
+                            for (pack in packs.filter { !automatic || it.id == primary }) {
+                                for ((phrase, weight) in pack.recognition!!.symbolBias) {
+                                    weights[phrase] = maxOf(weights[phrase] ?: 0f, weight)
+                                }
+                            }
+                            if (weights.isNotEmpty()) bias = FormulaSymbolBias(weights, model.vocabulary)
+                        }
+                        // Keep an unbiased candidate whenever the selected mode has multiple beams.
+                        for (beam in (if (BEAMS == 1) 0 else 1) until BEAMS) {
+                            bias?.apply(symbols, modifiers, eligible, beam * LENGTH, LENGTH, symbolLogits, VOCAB)
                         }
                     }
                     val probability = 1.0 - (step + 1).toDouble() / STEPS
@@ -272,23 +309,13 @@ object OfflineMathRecognizer {
             val s = IntArray(end) { symbols[offset+it].toInt() }
             val m = IntArray(end) { modifiers[offset+it].toInt() }
             if (s.any { it == 1 } || m.any { it == 1 }) return@mapNotNull null
-            val tokens = ArrayList<String>()
-            for (i in s.indices) {
-                val modifier = model.vocabulary[m[i]]
-                tokens.addAll(modifier.filter { it in "{^_" }.map { it.toString() })
-                tokens.add(model.vocabulary[s[i]])
-                tokens.addAll(modifier.filter { it == '}' }.map { it.toString() })
-            }
-            val latex = LatexSource.clean(tokens.joinToString(" "))
+            val latex = latex(offset, end)
             if (latex.isBlank() || latex.length > 4096) return@mapNotNull null
             FormulaCandidate(latex, visualScores[beam], s, m)
         }.sortedByDescending { it.visualScore }.distinctBy { it.latex }
         if (candidates.isEmpty()) throw IncompleteFormula()
         val finished = SystemClock.elapsedRealtime()
-        val ranked = if (config.useSubjectPacks) {
-            val catalog = FormulaPacks.load(context)
-            FormulaCandidateRanking.rank(candidates, catalog.filter { it.id in FormulaPacks.selected(context, catalog) }, FormulaPacks.automatic(context)).candidates
-        } else candidates
+        val ranked = FormulaCandidateRanking.rank(candidates, packs, automatic).candidates
         val best = ranked.firstOrNull { LatexSource.problem(it.latex) == null && LatexInternals.recognizesMath(it.latex) }
             ?: throw IncompleteFormula()
         return OfflineMathRecognition(best.latex, true, finished-started,

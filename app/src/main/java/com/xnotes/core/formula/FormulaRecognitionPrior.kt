@@ -8,6 +8,7 @@ class FormulaRecognitionPrior private constructor(
     private val counts: IntArray,
     private val totals: LongArray,
     private val sequence: Boolean,
+    val symbolBias: Map<String, Float>,
     val strength: Double,
     val maxVisualGap: Double,
 ) {
@@ -63,7 +64,14 @@ class FormulaRecognitionPrior private constructor(
                 counts[index] = count; totals[s] += count
                 require(totals[s] <= 50_000_000)
             }
-            return FormulaRecognitionPrior(counts, totals, sequence, strength, gap)
+            val bias = json.optJSONObject("symbolBias")
+            require(bias == null || bias.length() <= 64)
+            val weights = bias?.keys()?.asSequence()?.associateWith { phrase ->
+                val parts = phrase.split(' ')
+                require(phrase.length <= 96 && parts.size in 1..8 && parts.all { it.isNotBlank() })
+                bias.getDouble(phrase).also { require(it.isFinite() && it in 0.0..1.0) }.toFloat()
+            }.orEmpty()
+            return FormulaRecognitionPrior(counts, totals, sequence, weights, strength, gap)
         }
     }
 }
@@ -85,7 +93,8 @@ object FormulaCandidateRanking {
             if (active.any { best - candidate.visualScore > it.recognition!!.maxVisualGap }) Double.NEGATIVE_INFINITY
             else candidate.visualScore + active.sumOf { pack ->
                 val prior = pack.recognition!!
-                prior.strength * prior.logLikelihood(candidate.symbols, candidate.modifiers)
+                prior.strength * prior.logLikelihood(candidate.symbols, candidate.modifiers) +
+                    FormulaPackRouter.symbolBonus(candidate.latex, prior.symbolBias)
             } / active.size
         }
         return FormulaRanking(ranked, active.map { it.id }.toSet())

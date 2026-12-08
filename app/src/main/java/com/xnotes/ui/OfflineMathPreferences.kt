@@ -1,12 +1,14 @@
 package com.xnotes.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.xnotes.R
@@ -21,6 +23,7 @@ fun OfflineMathPreferences() {
     val scope = rememberCoroutineScope()
     val status by OfflineMathModel.status.collectAsState()
     var config by remember { mutableStateOf(OfflineMathSettings.load(context)) }
+    var autoRoute by remember { mutableStateOf(FormulaPacks.automatic(context)) }
     var managingPacks by remember { mutableStateOf(false) }
     val installed = remember(status) { OfflineMathModel.installed(context) }
     fun save(next: OfflineMathConfig) { config = next; OfflineMathSettings.save(context, next) }
@@ -54,6 +57,17 @@ fun OfflineMathPreferences() {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Checkbox(checked = config.useSubjectPacks, onCheckedChange = { save(config.copy(useSubjectPacks = it)) })
             Text(stringResource(R.string.math_subjects))
+        }
+        if (config.useSubjectPacks) Row(
+            modifier = Modifier.fillMaxWidth().toggleable(value = autoRoute, role = Role.Switch) {
+                autoRoute = it
+                FormulaPacks.setAutomatic(context, it)
+            },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Switch(checked = autoRoute, onCheckedChange = null)
+            Text(stringResource(if (autoRoute) R.string.math_auto_subject else R.string.math_fixed_subject))
         }
         TextButton(onClick = { managingPacks = true }) { Text(stringResource(R.string.math_manage_packs)) }
         if (managingPacks) FormulaPackManager("", onChanged = {}, onDismiss = { managingPacks = false })

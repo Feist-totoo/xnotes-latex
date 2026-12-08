@@ -151,14 +151,23 @@ class FormulaWorkflowTest {
     @Test fun offlineOcrOptionsAreEditableInMainPreferences() {
         val ed = editor(); val context = compose.activity
         val original = com.xnotes.platform.OfflineMathSettings.load(context)
+        val routing = com.xnotes.platform.FormulaPacks.automatic(context)
         try {
+            com.xnotes.platform.OfflineMathSettings.save(context, original.copy(useSubjectPacks = true))
             compose.runOnIdle { ed.goHome() }
             compose.onNodeWithText(context.getString(R.string.preferences)).performClick()
             compose.onNodeWithTag("offline-math-preferences").assertExists()
             compose.onNodeWithText(context.getString(R.string.math_mode_balanced)).performClick()
             assertEquals(com.xnotes.platform.MathRecognitionMode.BALANCED, com.xnotes.platform.OfflineMathSettings.load(context).mode)
+            val label = if (routing) R.string.math_auto_subject else R.string.math_fixed_subject
+            compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
+            compose.waitForIdle()
+            assertEquals(!routing, com.xnotes.platform.FormulaPacks.automatic(context))
             screenshot("offline-ocr-preferences.png")
-        } finally { com.xnotes.platform.OfflineMathSettings.save(context, original) }
+        } finally {
+            com.xnotes.platform.OfflineMathSettings.save(context, original)
+            com.xnotes.platform.FormulaPacks.setAutomatic(context, routing)
+        }
     }
 
     @Test fun spacedOcrScriptsAttachToTheirBaseAndMatchCompactRendering() {

@@ -71,6 +71,14 @@ object FormulaPackRouter {
         }
         return false
     }
+    internal fun symbolBonus(candidate: String, weights: Map<String, Float>): Double {
+        if (weights.isEmpty()) return 0.0
+        val source = tokens(candidate)
+        val support = weights.entries.sumOf { (phrase, weight) ->
+            if (contains(source, tokens(phrase))) weight.toDouble() else 0.0
+        }
+        return minOf(0.012, support * 0.003)
+    }
     fun recommend(source: String, packs: List<FormulaPack>): List<FormulaPackRecommendation> {
         val normalized = tokens(LatexSource.clean(source.take(4096)))
         return packs.map { pack ->

@@ -1,0 +1,87 @@
+{
+  "apk_sha256": "2b7a44b54157662b30d0f30e3eaf8781c8c8dbbb20805d1655c3dddb89851820",
+  "model": "Unchanged GryphOne Q8, ACCURATE mode with two CPU threads",
+  "device": "Android API 34 x86_64 emulator",
+  "dataset": "Google MathWriting real human traces, existing v5 confirmation manifest. First ten per subject; repeated regression set, not a new confirmation set or a Chinese classroom corpus.",
+  "selected_packs": [
+    "school_math",
+    "calculus",
+    "linear_algebra"
+  ],
+  "measure": "Full formula, conservative MathML structural agreement using tools/score_formula_structure.py",
+  "cases": [
+    "46e99d961874adb9",
+    "a46a061d69f6e3e8",
+    "a3bb80287c4a42fc",
+    "9acd2ee6f63fa0bb",
+    "f56c7e23c7e0b1c4",
+    "dc8fe7e7df65cfa7",
+    "e1cabeb8303a88bb",
+    "8944bd6a6babb660",
+    "766a44e49bd42baf",
+    "c3116c51fb4fde63",
+    "09162552907096f0",
+    "7d5a2aac2ba6306c",
+    "e714c4263dd56a0a",
+    "0dc82ec554bcbe23",
+    "cc70e60e9d3d5915",
+    "7fbf60632d4b1415",
+    "c43e357dde25f0aa",
+    "1ace5bc41bc3f9bd",
+    "a834bae18fd460ee",
+    "daca179ad10e4364"
+  ],
+  "device_comparison": {
+    "v15": {
+      "calculus": 7,
+      "linear_algebra": 4,
+      "formulas_correct": 11,
+      "formulas_total": 20,
+      "fixed": 0,
+      "regressions": 0,
+      "changed_latex": 0
+    },
+    "v16_auto": {
+      "calculus": 7,
+      "linear_algebra": 4,
+      "formulas_correct": 11,
+      "formulas_total": 20,
+      "fixed": 0,
+      "regressions": 0,
+      "changed_latex": 0
+    },
+    "v16_fixed": {
+      "calculus": 7,
+      "linear_algebra": 4,
+      "formulas_correct": 11,
+      "formulas_total": 20,
+      "fixed": 0,
+      "regressions": 0,
+      "changed_latex": 0
+    }
+  },
+  "archived_candidate_replay": {
+    "build/accuracy-v4/validation-mask-score.json": {
+      "count": 160,
+      "old": 142,
+      "new": 142,
+      "fixed": 0,
+      "regressed": 0
+    },
+    "build/accuracy-v5/android-confirmation-production.json": {
+      "count": 160,
+      "old": 95,
+      "new": 95,
+      "fixed": 0,
+      "regressed": 0
+    },
+    "build/accuracy-v4/subject-regression-final.json": {
+      "count": 200,
+      "old": 117,
+      "new": 117,
+      "fixed": 0,
+      "regressed": 0
+    }
+  },
+  "scope": "Archived candidate replay isolates final ranking. The Android comparison includes both decoding and ranking. No general accuracy improvement established."
+}

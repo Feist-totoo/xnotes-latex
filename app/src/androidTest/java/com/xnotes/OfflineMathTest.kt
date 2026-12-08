@@ -54,6 +54,16 @@ class OfflineMathTest {
         assertEquals(count, rows.length())
         assertTrue((0 until rows.length()).any { rows.getJSONObject(it).optString("latex").isNotBlank() })
     }
+    @Test fun benchmarkWithFixedSubjectPacks() {
+        val automatic = FormulaPacks.automatic(context)
+        try {
+            FormulaPacks.setAutomatic(context, false)
+            benchmarkRealHandwritingOffline()
+        } finally {
+            FormulaPacks.setAutomatic(context, automatic)
+        }
+    }
+
     @Test fun settingsRoundtripAndNativeCancellationLeaveEngineUsable() = runBlocking {
         val original = OfflineMathSettings.load(context)
         try {

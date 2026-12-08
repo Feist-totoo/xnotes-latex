@@ -5,7 +5,7 @@
   "minAppVersionCode": 73,
   "license": "AGPL-3.0",
   "id": "calculus",
-  "version": 3,
+  "version": 4,
   "nameZh": "高等数学",
   "nameEn": "Calculus",
   "reviewZh": "积分上下限、微分符号 d/∂ 与变量",
@@ -61,7 +61,17 @@
     "lim": 5,
     "\\oint": 5,
     "\\frac{d": 4,
-    "\\frac d": 4
+    "\\frac d": 4,
+    "\\sum": 4,
+    "\\nabla": 4,
+    "\\prod": 4,
+    "sin(": 4,
+    "cos(": 4,
+    "sin\\theta": 4,
+    "cos\\theta": 4,
+    "ln(": 4,
+    "\\sin": 4,
+    "\\cos": 4
   },
   "recognition": {
     "engine": "gryphone-sat-q8-v1",
@@ -32628,6 +32638,24 @@
     "license": "CC-BY-NC-SA-4.0",
     "attribution": "Google LLC; derived symbol/structure statistics for xnotes. No evaluation samples used.",
     "scoring": "masked-quarter-v1",
-    "kind": "symbol-bigram-v1"
+    "kind": "symbol-bigram-v1",
+    "symbolBias": {
+      "\\int": 0.55,
+      "\\iint": 0.55,
+      "\\oint": 0.55,
+      "\\partial": 0.55,
+      "\\sum": 0.55,
+      "\\infty": 0.55,
+      "\\rightarrow": 0.55,
+      "\\theta": 0.55,
+      "\\pi": 0.55,
+      "\\prime": 0.55,
+      "\\nabla": 0.55,
+      "c o s": 0.85,
+      "s i n": 0.85,
+      "t a n": 0.85,
+      "l i m": 0.85,
+      "a r c t a n": 0.85
+    }
   }
 }
