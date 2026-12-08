@@ -1180,4 +1180,7 @@
     <string name="lock_scrolling">Lock scrolling</string>
     <string name="unlock_scrolling">Unlock scrolling</string>
     <string name="fill_view_width">Fill available width</string>
+    <string name="lock_horizontal_scroll">Lock horizontal scrolling</string>
+    <string name="lock_vertical_scroll">Lock vertical scrolling</string>
+    <string name="lock_both_scroll">Lock both directions</string>
 </resources>

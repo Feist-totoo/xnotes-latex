@@ -1,5 +1,6 @@
 package com.xnotes.canvas
 
+import com.xnotes.core.tools.ScrollLock
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -4035,8 +4036,8 @@ class InteractionController(
 
     // When zoom is locked, the zoomLockPan preference decides which pan gestures still move the
     // viewport: "single" keeps both, "double" drops the single finger, "none" freezes the page.
-    private fun singleFingerPanAllowed(): Boolean = !state.scrollLocked && !(state.zoomLocked && zoomLockPan != "single")
-    private fun pinchPanAllowed(): Boolean = !state.scrollLocked && !(state.zoomLocked && zoomLockPan == "none")
+    private fun singleFingerPanAllowed(): Boolean = state.scrollLock != ScrollLock.BOTH && !(state.zoomLocked && zoomLockPan != "single")
+    private fun pinchPanAllowed(): Boolean = state.scrollLock != ScrollLock.BOTH && !(state.zoomLocked && zoomLockPan == "none")
 
     private fun beginPan(vx: Double, vy: Double, fromPenButton: Boolean = false) {
         mode = PointerMode.PAN
@@ -4046,11 +4047,11 @@ class InteractionController(
     }
 
     private fun extendPan(vx: Double, vy: Double) {
-        if (state.scrollLocked) return
+        if (state.scrollLock == ScrollLock.BOTH) return
         trackVelocity(vx, vy)
         onUserMovedView?.invoke()
-        val dx = -(vx - lastPan.x)
-        var dy = -(vy - lastPan.y)
+        val dx = state.scrollLock.dx(lastPan.x - vx)
+        var dy = state.scrollLock.dy(lastPan.y - vy)
         if (!state.verticalScroll) {
             extendPanPaginated(dx, dy)
             lastPan = Pt(vx, vy)
@@ -4253,7 +4254,7 @@ class InteractionController(
     private fun trackVelocity(vx: Double, vy: Double) {
         val now = System.nanoTime() / 1_000_000L
         val dt = ((now - lastMoveMs).coerceAtLeast(1L)) / 1000.0
-        val inst = Pt((vx - lastPan.x) / dt, (vy - lastPan.y) / dt)
+        val inst = Pt(state.scrollLock.dx(vx - lastPan.x) / dt, state.scrollLock.dy(vy - lastPan.y) / dt)
         panVel = Pt(panVel.x * VEL_SMOOTH + inst.x * (1 - VEL_SMOOTH), panVel.y * VEL_SMOOTH + inst.y * (1 - VEL_SMOOTH))
         lastMoveMs = now
     }
@@ -4264,7 +4265,7 @@ class InteractionController(
     }
 
     private fun startFling(fingerVel: Pt) {
-        if (state.scrollLocked) return
+        if (state.scrollLock == ScrollLock.BOTH) return
         if (fingerVel.length() < FLING_MIN_START) return
         flingVel = Pt(-fingerVel.x, -fingerVel.y) // scroll moves opposite the finger
         flinging = true
@@ -4479,7 +4480,7 @@ class InteractionController(
         // so it never snaps.
         val z = when {
             state.zoomLocked -> pinchInitZoom
-            state.scrollLocked && raw == pinchInitZoom -> pinchInitZoom
+            state.scrollLock != ScrollLock.NONE && raw == pinchInitZoom -> pinchInitZoom
             else -> state.snapZoomToFit(raw)
         }
         val zoomChanged = z != state.zoom
@@ -4491,8 +4492,8 @@ class InteractionController(
             if (!wasFit && nowFit) onFitWidthSnapped()
             else if (wasFit && !nowFit) onFitWidthReleased()
         }
-        if (pinchPanAllowed() || (state.scrollLocked && zoomChanged)) {
-            val focus = if (state.scrollLocked) pinchStartMid else mid
+        if (pinchPanAllowed() || (state.scrollLock != ScrollLock.NONE && zoomChanged)) {
+            val focus = state.scrollLock.pinchFocus(pinchStartMid, mid)
             val targetX = pinchAnchorContent.x * z - focus.x
             val targetY = pinchAnchorContent.y * z - focus.y
             state.scrollX = targetX
@@ -4500,7 +4501,7 @@ class InteractionController(
             state.clampScroll()
             // Only a pan-only (zoom-locked) pinch works the elastics. While the zoom is changing the
             // clamp rejects scroll for reasons that have nothing to do with reaching past the end.
-            if (state.zoomLocked) applyPinchElastic(targetX - state.scrollX, targetY - state.scrollY)
+            if (state.zoomLocked) applyPinchElastic(state.scrollLock.dx(targetX - state.scrollX), state.scrollLock.dy(targetY - state.scrollY))
         }
         lastPan = mid
         onViewChanged() // live zoom %: refresh the toolbar each pinch frame, not just at the end

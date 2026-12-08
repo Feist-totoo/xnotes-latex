@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import com.xnotes.core.tools.ScrollLock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -128,7 +129,7 @@ fun Toolbar(
         InlineMathToolbarButton(editor.inlineMath)
         ImageCutToolbarButton(editor)
         SelectedInkRenderButton(editor)
-        ViewportButtons(editor.state.scrollLocked, !editor.zoomLocked, editor::toggleScrollLock, editor::fillWidth)
+        ViewportButtons(editor.state.scrollLock, !editor.zoomLocked, editor::selectScrollLock, editor::fillWidth)
         // The bar is driven by the user-customisable layout; separators sit between non-empty
         // sections, and each item dispatches to its renderer (see ToolbarItemView).
         editor.toolbarLayout.visibleSections.forEachIndexed { si, section ->
@@ -732,7 +733,23 @@ private fun FitMenu(editor: Editor) {
 
 
 @Composable
-internal fun ViewportButtons(locked: Boolean, canFit: Boolean, toggleLock: () -> Unit, fit: () -> Unit) {
-    ToolbarIcon(XnotesIcons.lock, stringResource(if (locked) R.string.unlock_scrolling else R.string.lock_scrolling), active = locked, onClick = toggleLock)
+internal fun ViewportButtons(mode: ScrollLock, canFit: Boolean, selectLock: (ScrollLock) -> Unit, fit: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        ToolbarIcon(XnotesIcons.lock, stringResource(R.string.lock_scrolling), active = mode != ScrollLock.NONE) { expanded = true }
+        androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (option in ScrollLock.entries) {
+                val label = when (option) {
+                    ScrollLock.NONE -> R.string.unlock_scrolling
+                    ScrollLock.HORIZONTAL -> R.string.lock_horizontal_scroll
+                    ScrollLock.VERTICAL -> R.string.lock_vertical_scroll
+                    ScrollLock.BOTH -> R.string.lock_both_scroll
+                }
+                DropdownMenuItem(text = { Text(stringResource(label)) },
+                    trailingIcon = { if (option == mode) Text("✓") },
+                    onClick = { selectLock(option); expanded = false })
+            }
+        }
+    }
     ToolbarIcon(XnotesIcons.fillWidth, stringResource(R.string.fill_view_width), enabled = canFit, onClick = fit)
 }

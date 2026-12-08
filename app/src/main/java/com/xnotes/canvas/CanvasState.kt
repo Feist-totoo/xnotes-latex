@@ -1,5 +1,6 @@
 package com.xnotes.canvas
 
+import com.xnotes.core.tools.ScrollLock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -447,7 +448,7 @@ class CanvasState(
      *  the gesture ends. */
     var zoomingInProgress: Boolean = false
 
-    var scrollLocked by mutableStateOf(false)
+    var scrollLock by mutableStateOf(ScrollLock.NONE)
 
     /** When true, zoom is fixed (pinch pans only, zoom buttons/fit are no-ops). */
     var zoomLocked: Boolean = false
@@ -828,9 +829,9 @@ class CanvasState(
     }
 
     fun scrollBy(dx: Double, dy: Double) {
-        if (scrollLocked) return
-        scrollX += dx
-        scrollY += dy
+        if (scrollLock == ScrollLock.BOTH) return
+        scrollX += scrollLock.dx(dx)
+        scrollY += scrollLock.dy(dy)
         clampScroll()
     }
 

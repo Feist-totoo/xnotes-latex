@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import com.xnotes.core.tools.ScrollLock
 import com.xnotes.ui.theme.audioLook
 import com.xnotes.core.model.forExport
 import android.content.Context
@@ -6729,9 +6730,9 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     fun zoomIn() { state.zoomByStep(true); afterView() }
     fun zoomOut() { state.zoomByStep(false); afterView() }
-    fun toggleScrollLock() {
+    fun selectScrollLock(mode: ScrollLock) {
         controller.stopViewMotion()
-        state.scrollLocked = !state.scrollLocked
+        state.scrollLock = mode
         afterView()
     }
 

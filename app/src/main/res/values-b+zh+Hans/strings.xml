@@ -965,4 +965,7 @@
     <string name="lock_scrolling">锁定滑动</string>
     <string name="unlock_scrolling">解锁滑动</string>
     <string name="fill_view_width">适应占满宽度</string>
+    <string name="lock_horizontal_scroll">只锁横向</string>
+    <string name="lock_vertical_scroll">只锁竖向</string>
+    <string name="lock_both_scroll">全锁</string>
 </resources>

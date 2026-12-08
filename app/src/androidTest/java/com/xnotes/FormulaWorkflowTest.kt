@@ -250,7 +250,7 @@ class FormulaWorkflowTest {
             fun swipe() {
                 val down = SystemClock.uptimeMillis()
                 for ((i, action) in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP).withIndex()) {
-                    val event = MotionEvent.obtain(down, down + 16L * i, action, 420f, 500f - i * 80f, 0)
+                    val event = MotionEvent.obtain(down, down + 16L * i, action, 420f - i * 50f, 500f - i * 80f, 0)
                     if (infinite) ed.infinite.view.input!!.invoke(event) else ed.view.input!!.invoke(event)
                     event.recycle()
                 }
@@ -263,7 +263,11 @@ class FormulaWorkflowTest {
                     assertEquals(ed.state.clearW, ed.state.pageRects.first().w * ed.state.zoom, 0.01)
                 }
             }
-            click(R.string.lock_scrolling)
+            fun select(mode: Int) {
+                click(R.string.lock_scrolling)
+                compose.onNodeWithText(compose.activity.getString(mode)).performClick()
+            }
+            select(R.string.lock_both_scroll)
             compose.runOnIdle {
                 val before = scroll()
                 swipe()
@@ -276,8 +280,27 @@ class FormulaWorkflowTest {
                     ed.controller.setTool(Tool.PAN)
                 }
             }
-            click(R.string.unlock_scrolling)
+            if (!infinite) compose.runOnIdle { ed.zoomIn(); ed.zoomIn() }
+            for (mode in listOf(R.string.lock_horizontal_scroll, R.string.lock_vertical_scroll)) {
+                select(mode)
+                compose.runOnIdle {
+                    fun x() = if (infinite) ed.infinite.viewport.scrollX else ed.state.scrollX
+                    val beforeX = x()
+                    val beforeY = scroll()
+                    swipe()
+                    if (mode == R.string.lock_horizontal_scroll) {
+                        assertEquals(beforeX, x(), 0.001)
+                        assertTrue(scroll() > beforeY)
+                    } else {
+                        assertTrue(x() > beforeX)
+                        assertEquals(beforeY, scroll(), 0.001)
+                    }
+                }
+            }
+            select(R.string.unlock_scrolling)
             compose.runOnIdle {
+                // The previous unlocked-axis fling may have reached the bottom of the finite page.
+                if (!infinite) ed.state.scrollY = (ed.state.minScrollY() + ed.state.maxScrollY()) / 2
                 val before = scroll()
                 swipe()
                 assertTrue("Unlocked swipe should move this canvas", scroll() > before)

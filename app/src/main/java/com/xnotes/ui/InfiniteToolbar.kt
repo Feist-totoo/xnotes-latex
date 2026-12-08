@@ -87,7 +87,7 @@ fun InfiniteToolbar(
         inlineMath?.let { InlineMathToolbarButton(it) }
         ImageCutToolbarButton(editor)
         SelectedInkRenderButton(editor)
-        ViewportButtons(editor.interaction.scrollLocked, !editor.zoomLocked, editor::toggleScrollLock, editor::fillWidth)
+        ViewportButtons(editor.interaction.scrollLock, !editor.zoomLocked, editor::selectScrollLock, editor::fillWidth)
         val sections = editor.toolbarLayout.visibleSections
         sections.forEachIndexed { index, section ->
             if (index > 0) Separator()

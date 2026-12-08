@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import com.xnotes.core.tools.ScrollLock
 import android.content.Context
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -1001,8 +1002,8 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     override fun panWhileEditing(dxFinger: Float, dyFinger: Float) {
-        if (editingLabel == null || interaction.scrollLocked) return
-        viewport.panByViewport(dxFinger.toDouble(), dyFinger.toDouble())
+        if (editingLabel == null || interaction.scrollLock == ScrollLock.BOTH) return
+        viewport.panByViewport(interaction.scrollLock.dx(dxFinger.toDouble()), interaction.scrollLock.dy(dyFinger.toDouble()))
         onViewChanged()
         view.publish()
     }
@@ -2389,9 +2390,9 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         view.publish()
     }
 
-    fun toggleScrollLock() {
+    fun selectScrollLock(mode: ScrollLock) {
         interaction.stopFling()
-        interaction.scrollLocked = !interaction.scrollLocked
+        interaction.scrollLock = mode
     }
 
     fun fillWidth() {

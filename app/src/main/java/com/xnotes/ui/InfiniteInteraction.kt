@@ -1,5 +1,6 @@
 package com.xnotes.ui
 
+import com.xnotes.core.tools.ScrollLock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -172,7 +173,7 @@ class InfiniteInteraction(
     /** Tool the stylus side button arms while it is held; null leaves the button alone. */
     var penButtonTool: Tool? = Tool.ERASER
 
-    var scrollLocked by mutableStateOf(false)
+    var scrollLock by mutableStateOf(ScrollLock.NONE)
 
     /** Zoom lock: a pinch pans without changing the zoom, mirroring the paged canvas. */
     var zoomLocked: Boolean = false
@@ -1949,10 +1950,10 @@ class InfiniteInteraction(
         Pt(vx, vy).distanceTo(panDownAt) <= TAP_SLOP_PX
 
     private fun extendPan(vx: Double, vy: Double) {
-        if (scrollLocked) return
+        if (scrollLock == ScrollLock.BOTH) return
         trackVelocity(vx, vy)
         onUserMovedView()
-        if (singleFingerPanAllowed()) viewport.panByViewport(vx - lastPan.x, vy - lastPan.y)
+        if (singleFingerPanAllowed()) viewport.panByViewport(scrollLock.dx(vx - lastPan.x), scrollLock.dy(vy - lastPan.y))
         lastPan = Pt(vx, vy)
         onViewChanged()
         requestRender()
@@ -1960,9 +1961,9 @@ class InfiniteInteraction(
 
     // Once zoom is locked the zoomLockPan preference decides which pans still move the view; an
     // unlocked view always pans. Mirrors the paged canvas so one preference governs both surfaces.
-    private fun singleFingerPanAllowed(): Boolean = !scrollLocked && !(zoomLocked && zoomLockPan != "single")
+    private fun singleFingerPanAllowed(): Boolean = scrollLock != ScrollLock.BOTH && !(zoomLocked && zoomLockPan != "single")
 
-    private fun pinchPanAllowed(): Boolean = !scrollLocked && !(zoomLocked && zoomLockPan == "none")
+    private fun pinchPanAllowed(): Boolean = scrollLock != ScrollLock.BOTH && !(zoomLocked && zoomLockPan == "none")
 
     // --- pinch ---
 
@@ -1992,8 +1993,8 @@ class InfiniteInteraction(
         // time: the content under the fingers stays under the fingers whether they spread or slide.
         // A locked zoom keeps the zoom it started at, so the pinch is a pan and nothing else.
         viewport.zoom = if (zoomLocked) pinchInitZoom else pinchInitZoom * (dist / pinchInitDist)
-        if (pinchPanAllowed() || scrollLocked) {
-            val focus = if (scrollLocked) pinchStartMid else mid
+        if (pinchPanAllowed() || (!zoomLocked && scrollLock == ScrollLock.BOTH)) {
+            val focus = scrollLock.pinchFocus(pinchStartMid, mid)
             viewport.scrollX = pinchAnchorContent.x - focus.x / viewport.zoom
             viewport.scrollY = pinchAnchorContent.y - focus.y / viewport.zoom
         }
@@ -2014,7 +2015,7 @@ class InfiniteInteraction(
     private fun trackVelocity(vx: Double, vy: Double) {
         val now = System.nanoTime() / 1_000_000L
         val dt = ((now - lastMoveMs).coerceAtLeast(1L)) / 1000.0
-        val inst = Pt((vx - lastPan.x) / dt, (vy - lastPan.y) / dt)
+        val inst = Pt(scrollLock.dx(vx - lastPan.x) / dt, scrollLock.dy(vy - lastPan.y) / dt)
         val k = InteractionController.VEL_SMOOTH
         panVel = Pt(panVel.x * k + inst.x * (1 - k), panVel.y * k + inst.y * (1 - k))
         lastMoveMs = now
