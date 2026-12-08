@@ -82,7 +82,7 @@ fun FormulaInkEditor(draft: FormulaDraft, anchor: Rect?, eraserConfig: ToolConfi
                                     val item=block!!
                                     // Frozen source is expressed relative to the newly rendered block.
                                     val updated = ImageItem(item.image,item.rect,item.orientation,item.angle,item.flip,item.part,
-                                        item.formula!!.copy(ink=if(edit.manual) null else FormulaInk.valid(item.rect, edit.ink)))
+                                        item.formula!!.copy(ink=if(edit.manual) null else requireNotNull(FormulaInk.valid(item.rect, edit.ink))))
                                     updated.group=item.group; updated.sync=item.sync
                                     ensureActive(); check(draft.apply(updated,false)); block=null; dismiss()
                                 } catch(c: CancellationException) { throw c }

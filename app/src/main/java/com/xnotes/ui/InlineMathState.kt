@@ -36,7 +36,7 @@ class InlineMathState {
         if (strokes.none { it === original }) return
         strokes = strokes.flatMap { if (it === original) fragments else listOf(it) }
         rebuildBounds()
-        if (strokes.size > 256 || strokes.sumOf { it.sampleCount.toLong() } > 100_000) clear()
+        if (strokes.size > com.xnotes.core.model.FormulaInk.MAX_STROKES || strokes.sumOf { it.sampleCount.toLong() } > com.xnotes.core.model.FormulaInk.MAX_SAMPLES) clear()
         else { waitingForEdit = true; revision++ }
     }
     fun touch(down: Boolean) { ready = false; touching = down; revision++ }
@@ -47,7 +47,7 @@ class InlineMathState {
         val near = box == null || box.outset(maxOf(80.0, box.h * 1.5)).intersects(stroke.bounds())
         if (owner !== key || !near || (!waitingForEdit && strokes.lastOrNull()?.config?.rgba?.let { it != stroke.config.rgba } == true)) clear()
         owner = key
-        if (strokes.size < 256 && sampleTotal + stroke.sampleCount <= 100_000) { strokes = strokes + stroke; bounds = bounds?.union(stroke.bounds()) ?: stroke.bounds(); sampleTotal += stroke.sampleCount }
+        if (strokes.size < com.xnotes.core.model.FormulaInk.MAX_STROKES && sampleTotal + stroke.sampleCount <= com.xnotes.core.model.FormulaInk.MAX_SAMPLES) { strokes = strokes + stroke; bounds = bounds?.union(stroke.bounds()) ?: stroke.bounds(); sampleTotal += stroke.sampleCount }
         else clear()
         waitingForEdit = false; revision++
     }

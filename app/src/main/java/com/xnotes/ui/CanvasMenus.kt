@@ -174,6 +174,7 @@ interface SelectionMenuHost : SwatchHost {
     /** Put that picture in crop mode, the frame standing over it. */
     fun startCrop()
 
+    fun canEditSelectedInk(): Boolean
     fun canRestoreFormulaInk(): Boolean = false
     fun restoreFormulaInk() {}
     fun startImageCut() {}
@@ -208,160 +209,162 @@ fun SelectionMenu(
     val crops = host.canCropSelection()
     val formulas = host.canConvertFormula()
     val splits = host.canSplitImage()
-    val restores = host.canRestoreFormulaInk()
+    val editable = host.canEditSelectedInk()
     val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { ((6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (splits) 1 else 0) + (if (formulas) 1 else 0) + (if (restores) 1 else 0)) * 46).dp.toPx() }
+    val barWidthPx = with(density) { ((6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (splits) 1 else 0) + (if (formulas) 1 else 0) + (if (editable) 1 else 0)) * 46).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
-    val centerX = ((rect.left + rect.right) / 2.0).toFloat()
-    val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(with(density) { 8.dp.toPx() })
-    val barAbove = rect.top.toFloat() - barHeightPx - gap > 0f
-    val yPx = if (barAbove) {
-        rect.top.toFloat() - barHeightPx - gap
-    } else {
-        rect.bottom.toFloat() + gap
-    }
-    val xDp = with(density) { xPx.toDp() }
-    val yDp = with(density) { yPx.toDp() }
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val centerX = ((rect.left + rect.right) / 2.0).toFloat()
+        val xPx = (centerX - barWidthPx / 2f).coerceIn(0f, (constraints.maxWidth - barWidthPx).coerceAtLeast(0f))
+        val barAbove = rect.top.toFloat() - barHeightPx - gap > 0f
+        val yPx = if (barAbove) {
+            rect.top.toFloat() - barHeightPx - gap
+        } else {
+            rect.bottom.toFloat() + gap
+        }
+        val xDp = with(density) { xPx.toDp() }
+        val yDp = with(density) { yPx.coerceIn(0f, (constraints.maxHeight - barHeightPx).coerceAtLeast(0f)).toDp() }
 
-    CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
-        Row(
-            modifier = Modifier
-                .offset(xDp, yDp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(palette.menuBg.toComposeColor())
-                .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.medium),
-        ) {
-            if (audio != null) {
-                val playing = AudioPlayback.session?.let { it.item === audio && it.playing } == true
-                ActionIcon(if (playing) XnotesIcons.pause else XnotesIcons.play, stringResource(if (playing) R.string.audio_pause else R.string.audio_play)) { host.playSelectedAudio() }
-            }
-            if (crops) ActionIcon(XnotesIcons.crop, stringResource(R.string.crop)) { host.startCrop() }
-            if (splits) ActionIcon(XnotesIcons.scissors, stringResource(R.string.image_split)) { host.startImageCut() }
-            if (restores) ActionIcon(XnotesIcons.undo, "修改原笔记") { editDraft = host.createFormulaDraft() }
-            if (formulas) {
-                ActionIcon(androidx.compose.material.icons.Icons.Outlined.Functions, stringResource(R.string.formula_convert)) {
-                    if (formulaDraft != null) return@ActionIcon
-                    val draft = host.createFormulaDraft()
-                    if (draft?.originalFormula != null) editDraft = draft else formulaDraft = draft
+        CompositionLocalProvider(LocalTipSide provides tipSideFor(barAbove)) {
+            Row(
+                modifier = Modifier
+                    .offset(xDp, yDp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(palette.menuBg.toComposeColor())
+                    .border(1.dp, palette.border.toComposeColor(), MaterialTheme.shapes.medium),
+            ) {
+                if (audio != null) {
+                    val playing = AudioPlayback.session?.let { it.item === audio && it.playing } == true
+                    ActionIcon(if (playing) XnotesIcons.pause else XnotesIcons.play, stringResource(if (playing) R.string.audio_pause else R.string.audio_play)) { host.playSelectedAudio() }
                 }
-            }
-            ActionIcon(XnotesIcons.trash, stringResource(R.string.delete), shortcut = Keys.DELETE) { host.deleteSelection() }
-            ActionIcon(XnotesIcons.cut, stringResource(R.string.cut)) { host.cutSelection() }
-            ActionIcon(XnotesIcons.copy, stringResource(R.string.copy)) { host.copySelection(); host.dismissSelectionMenu() }
-            Box {
-                ActionIcon(XnotesIcons.front, stringResource(R.string.arrange)) { arrangeOpen = true }
-                DropdownMenu(
-                    expanded = arrangeOpen,
-                    onDismissRequest = { arrangeOpen = false },
-                    properties = PopupProperties(focusable = false),
-                ) {
-                    for ((how, label) in ARRANGE_ROWS) {
-                        DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { arrangeOpen = false; host.arrange(how) })
+                if (crops) ActionIcon(XnotesIcons.crop, stringResource(R.string.crop)) { host.startCrop() }
+                if (splits) ActionIcon(XnotesIcons.scissors, stringResource(R.string.image_split)) { host.startImageCut() }
+                if (editable) ActionIcon(XnotesIcons.undo, "修改原笔记") { editDraft = host.createFormulaDraft() }
+                if (formulas) {
+                    ActionIcon(androidx.compose.material.icons.Icons.Outlined.Functions, stringResource(R.string.formula_convert)) {
+                        if (formulaDraft != null) return@ActionIcon
+                        val draft = host.createFormulaDraft()
+                        if (draft?.originalFormula != null) editDraft = draft else formulaDraft = draft
                     }
                 }
-            }
-            ActionIcon(XnotesIcons.duplicate, stringResource(R.string.duplicate)) { host.duplicateSelection() }
-            Box {
-                ActionIcon(XnotesIcons.more, stringResource(R.string.more)) { overflowOpen = true }
-                DropdownMenu(
-                    expanded = overflowOpen,
-                    onDismissRequest = { overflowOpen = false },
-                    properties = PopupProperties(focusable = false),
-                ) {
-                    // A lone recording's own actions come first.
-                    if (audio != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.rename)) },
-                            onClick = { overflowOpen = false; renamingAudio = audio },
-                        )
-                        onSaveAudio?.let { save ->
+                ActionIcon(XnotesIcons.trash, stringResource(R.string.delete), shortcut = Keys.DELETE) { host.deleteSelection() }
+                ActionIcon(XnotesIcons.cut, stringResource(R.string.cut)) { host.cutSelection() }
+                ActionIcon(XnotesIcons.copy, stringResource(R.string.copy)) { host.copySelection(); host.dismissSelectionMenu() }
+                Box {
+                    ActionIcon(XnotesIcons.front, stringResource(R.string.arrange)) { arrangeOpen = true }
+                    DropdownMenu(
+                        expanded = arrangeOpen,
+                        onDismissRequest = { arrangeOpen = false },
+                        properties = PopupProperties(focusable = false),
+                    ) {
+                        for ((how, label) in ARRANGE_ROWS) {
+                            DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { arrangeOpen = false; host.arrange(how) })
+                        }
+                    }
+                }
+                ActionIcon(XnotesIcons.duplicate, stringResource(R.string.duplicate)) { host.duplicateSelection() }
+                Box {
+                    ActionIcon(XnotesIcons.more, stringResource(R.string.more)) { overflowOpen = true }
+                    DropdownMenu(
+                        expanded = overflowOpen,
+                        onDismissRequest = { overflowOpen = false },
+                        properties = PopupProperties(focusable = false),
+                    ) {
+                        // A lone recording's own actions come first.
+                        if (audio != null) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.audio_save)) },
-                                onClick = { overflowOpen = false; save(audio) },
+                                text = { Text(stringResource(R.string.rename)) },
+                                onClick = { overflowOpen = false; renamingAudio = audio },
+                            )
+                            onSaveAudio?.let { save ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.audio_save)) },
+                                    onClick = { overflowOpen = false; save(audio) },
+                                )
+                            }
+                            onShareAudio?.let { share ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.audio_share)) },
+                                    onClick = { overflowOpen = false; share(audio) },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.audio_unlink)) },
+                                onClick = { overflowOpen = false; host.unlinkSelectedAudio() },
+                            )
+                            androidx.compose.material3.HorizontalDivider(color = palette.border.toComposeColor())
+                        }
+                        // Empty when nothing selected carries ink or a fill: an image or a text box has
+                        // no colour-and-width pair to restyle.
+                        val styles = host.selectionStyles()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.change_style)) },
+                            enabled = styles.isNotEmpty() || host.selectionFills().isNotEmpty(),
+                            onClick = { overflowOpen = false; styleOpen = true },
+                        )
+                        if (host.canLabelSelection()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.shape_label)) },
+                                onClick = { overflowOpen = false; host.labelSelection() },
                             )
                         }
-                        onShareAudio?.let { share ->
+                        if (host.canRerouteSelection()) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.audio_share)) },
-                                onClick = { overflowOpen = false; share(audio) },
+                                text = { Text(stringResource(R.string.connector_reroute)) },
+                                onClick = { overflowOpen = false; host.rerouteSelection() },
+                            )
+                        }
+                        val mirrors = host.canMirrorSelection()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.mirror_left_right)) },
+                            enabled = mirrors,
+                            onClick = { overflowOpen = false; host.mirrorSelection(upsideDown = false) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.mirror_upside_down)) },
+                            enabled = mirrors,
+                            onClick = { overflowOpen = false; host.mirrorSelection(upsideDown = true) },
+                        )
+                        if (host.canGroupSelection()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.group)) },
+                                onClick = { overflowOpen = false; host.groupSelection() },
+                            )
+                        }
+                        if (host.canUngroupSelection()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.ungroup)) },
+                                onClick = { overflowOpen = false; host.ungroupSelection() },
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.audio_unlink)) },
-                            onClick = { overflowOpen = false; host.unlinkSelectedAudio() },
+                            text = { Text(stringResource(R.string.copy_as_image)) },
+                            onClick = { overflowOpen = false; host.copySelectionAsImage() },
                         )
-                        androidx.compose.material3.HorizontalDivider(color = palette.border.toComposeColor())
-                    }
-                    // Empty when nothing selected carries ink or a fill: an image or a text box has
-                    // no colour-and-width pair to restyle.
-                    val styles = host.selectionStyles()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.change_style)) },
-                        enabled = styles.isNotEmpty() || host.selectionFills().isNotEmpty(),
-                        onClick = { overflowOpen = false; styleOpen = true },
-                    )
-                    if (host.canLabelSelection()) {
+                        onShareImage?.let { share ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_as_image)) },
+                                onClick = { overflowOpen = false; host.selectionImageForShare()?.let(share) },
+                            )
+                        }
                         DropdownMenuItem(
-                            text = { Text(stringResource(R.string.shape_label)) },
-                            onClick = { overflowOpen = false; host.labelSelection() },
+                            text = { Text(stringResource(R.string.lock)) },
+                            onClick = { overflowOpen = false; host.lockSelection() },
                         )
                     }
-                    if (host.canRerouteSelection()) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.connector_reroute)) },
-                            onClick = { overflowOpen = false; host.rerouteSelection() },
-                        )
+                    if (styleOpen) {
+                        // Closing settles any preview the slider left open.
+                        SelectionStylePopup(host) { host.restyleSelection(null, null); styleOpen = false }
                     }
-                    val mirrors = host.canMirrorSelection()
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.mirror_left_right)) },
-                        enabled = mirrors,
-                        onClick = { overflowOpen = false; host.mirrorSelection(upsideDown = false) },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.mirror_upside_down)) },
-                        enabled = mirrors,
-                        onClick = { overflowOpen = false; host.mirrorSelection(upsideDown = true) },
-                    )
-                    if (host.canGroupSelection()) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.group)) },
-                            onClick = { overflowOpen = false; host.groupSelection() },
-                        )
+                    renamingAudio?.let { item ->
+                        AudioNameDialog(item.name, onConfirm = { renamingAudio = null; host.renameSelectedAudio(it) }) { renamingAudio = null }
                     }
-                    if (host.canUngroupSelection()) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.ungroup)) },
-                            onClick = { overflowOpen = false; host.ungroupSelection() },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.copy_as_image)) },
-                        onClick = { overflowOpen = false; host.copySelectionAsImage() },
-                    )
-                    onShareImage?.let { share ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.share_as_image)) },
-                            onClick = { overflowOpen = false; host.selectionImageForShare()?.let(share) },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.lock)) },
-                        onClick = { overflowOpen = false; host.lockSelection() },
-                    )
-                }
-                if (styleOpen) {
-                    // Closing settles any preview the slider left open.
-                    SelectionStylePopup(host) { host.restyleSelection(null, null); styleOpen = false }
-                }
-                renamingAudio?.let { item ->
-                    AudioNameDialog(item.name, onConfirm = { renamingAudio = null; host.renameSelectedAudio(it) }) { renamingAudio = null }
                 }
             }
         }
     }
     editDraft?.let { draft -> FormulaInkEditor(draft, host.selectionMenuRect, host.toolConfig(com.xnotes.core.tools.Tool.ERASER)) { editDraft = null } }
-    formulaDraft?.let { draft -> DirectFormulaConversion(draft) { formulaDraft = null } }
+    formulaDraft?.let { draft -> DirectFormulaConversion(draft, onNeedsEdit = { editDraft = draft }) { formulaDraft = null } }
 }
 
 /** The Arrange menu's rows, top of the stack first. */

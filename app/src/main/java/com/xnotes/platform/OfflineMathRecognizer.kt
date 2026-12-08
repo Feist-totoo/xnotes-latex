@@ -82,7 +82,7 @@ object OfflineMathRecognizer {
             worker.execute {
                 idleRelease?.cancel(false)
                 try {
-                    val prediction = infer(context.applicationContext, folder, pixels, started, cancelled, config)
+                    val prediction = recognizeLayout(context.applicationContext, folder, pixels, strokes, started, cancelled, config)
                     continuation.resume(prediction)
                 } catch (error: Exception) {
                     if (error !is CancellationException) unload()
@@ -96,6 +96,72 @@ object OfflineMathRecognizer {
         }
     }
 
+    private class IncompleteFormula : IllegalArgumentException("No renderable formula")
+
+    private class RecognitionTimeout : IllegalStateException("Recognition timed out")
+
+    private fun recognizeLayout(context: Context, folder: File, pixels: FloatArray, strokes: List<List<Pt>>?,
+        started: Long, cancelled: AtomicBoolean, config: OfflineMathConfig): OfflineMathRecognition {
+        val layout = strokes?.let(LongInkLayout::find)
+        fun read(input: FloatArray) = infer(context, folder, input, started, cancelled, config)
+        var attempts = 0
+        fun readPart(ink: List<List<Pt>>, depth: Int): OfflineMathRecognition {
+            if (++attempts > 12 || depth > 3) throw IncompleteFormula()
+            val region = LongInkLayout.find(ink, minAspect = 1.0)
+            val raised = region?.raisedSuffix()
+            if (raised != null) {
+                val base = try { read(FormulaInkRaster.pixels(raised.first)) } catch (_: IncompleteFormula) { null }
+                if (base != null && base.latex.matches(Regex("[a-zA-Z0-9]"))) {
+                    val power = try { read(FormulaInkRaster.pixels(raised.second)) } catch (_: IncompleteFormula) { null }
+                    if (power != null) return base.copy(latex = base.latex + "^{" + power.latex + "}", candidates = emptyList())
+                }
+            }
+            try { return read(FormulaInkRaster.pixels(ink)) } catch (failure: IncompleteFormula) {
+                val split = region?.split() ?: throw failure
+                val left = readPart(split.first, depth + 1)
+                val right = readPart(split.second, depth + 1)
+                val latex = LatexSource.clean(left.latex + " " + right.latex)
+                if (!LatexInternals.recognizesMath(latex) || LatexSource.problem(latex) != null) throw failure
+                return left.copy(latex = latex, candidates = emptyList())
+            }
+        }
+        var usedParts = false
+        val full = try {
+            read(pixels)
+        } catch (failure: IncompleteFormula) {
+            if (layout == null) throw failure
+            fun stretched() = read(FormulaInkRaster.pixels(strokes, verticalStretch = 1.35))
+            fun separated(): OfflineMathRecognition {
+                val split = layout.split() ?: throw failure
+                val left = readPart(split.first, 1)
+                val right = readPart(split.second, 1)
+                val latex = LatexSource.clean(left.latex + " " + right.latex)
+                if (LatexSource.problem(latex) != null || !LatexInternals.recognizesMath(latex)) throw failure
+                usedParts = true
+                return left.copy(latex = latex, elapsedMs = SystemClock.elapsedRealtime() - started, candidates = emptyList())
+            }
+            if (layout.groups.size >= 4) {
+                try { separated() } catch (_: IncompleteFormula) { stretched() }
+            } else {
+                try { stretched() } catch (_: IncompleteFormula) { separated() }
+            }
+        }
+        if (layout == null) return full
+        fun optionalRead(ink: List<List<Pt>>): String? = try {
+            read(FormulaInkRaster.pixels(ink)).latex
+        } catch (_: IncompleteFormula) { null }
+          catch (_: RecognitionTimeout) { null }
+        var refined = if (usedParts || full.latex.contains("\\frac_")) layout.refine(full.latex, ::optionalRead) else full.latex
+        val first = layout.groups.first()
+        if (refined.startsWith("\\int") && refined.contains('^') && layout.groups.size >= 2 && first.size >= 3 &&
+            first.maxOf { it.maxOf(Pt::x) } - first.minOf { it.minOf(Pt::x) } <= 1.5 * layout.height) {
+            optionalRead(first)?.let { refined = layout.refineIntegral(refined, it) }
+        }
+        if (LatexSource.problem(refined) != null || !LatexInternals.recognizesMath(refined)) refined = full.latex
+        return full.copy(latex = refined, elapsedMs = SystemClock.elapsedRealtime() - started,
+            candidates = if (refined == full.latex) full.candidates else emptyList())
+    }
+
     private fun infer(context: Context, folder: File, pixels: FloatArray, started: Long, cancelled: AtomicBoolean,
         config: OfflineMathConfig): OfflineMathRecognition {
         val BEAMS = config.mode.beams
@@ -103,7 +169,7 @@ object OfflineMathRecognizer {
         if (engineThreads != config.threads) unload()
         fun checkpoint() {
             if (cancelled.get()) throw CancellationException("Recognition cancelled")
-            check(SystemClock.elapsedRealtime() - started < 60_000) { "Recognition timed out" }
+            if (SystemClock.elapsedRealtime() - started >= 60_000) throw RecognitionTimeout()
         }
         checkpoint()
         val warm = engine != null
@@ -217,13 +283,15 @@ object OfflineMathRecognizer {
             if (latex.isBlank() || latex.length > 4096) return@mapNotNull null
             FormulaCandidate(latex, visualScores[beam], s, m)
         }.sortedByDescending { it.visualScore }.distinctBy { it.latex }
-        require(candidates.isNotEmpty()) { "Incomplete formula" }
+        if (candidates.isEmpty()) throw IncompleteFormula()
         val finished = SystemClock.elapsedRealtime()
         val ranked = if (config.useSubjectPacks) {
             val catalog = FormulaPacks.load(context)
             FormulaCandidateRanking.rank(candidates, catalog.filter { it.id in FormulaPacks.selected(context, catalog) }, FormulaPacks.automatic(context)).candidates
         } else candidates
-        return OfflineMathRecognition(ranked.first().latex, true, finished-started,
+        val best = ranked.firstOrNull { LatexSource.problem(it.latex) == null && LatexInternals.recognizesMath(it.latex) }
+            ?: throw IncompleteFormula()
+        return OfflineMathRecognition(best.latex, true, finished-started,
             loaded-loading, encoded-loaded, finished-encoded, warm, ranked)
     }
 

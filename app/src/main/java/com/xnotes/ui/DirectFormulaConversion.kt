@@ -14,13 +14,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun DirectFormulaConversion(draft: FormulaDraft, onFinished: () -> Unit) {
+internal fun DirectFormulaConversion(draft: FormulaDraft, onNeedsEdit: () -> Unit, onFinished: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(draft) {
         var pending: ImageItem? = null
         try {
             if (!OfflineMathModel.installed(context)) {
                 Toast.makeText(context, R.string.math_pack_needed, Toast.LENGTH_LONG).show()
+                if (draft.hasPenInput) onNeedsEdit()
                 return@LaunchedEffect
             }
             withContext(Dispatchers.Default) {
@@ -43,6 +44,7 @@ internal fun DirectFormulaConversion(draft: FormulaDraft, onFinished: () -> Unit
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            onNeedsEdit()
             Toast.makeText(context, R.string.math_inline_failed, Toast.LENGTH_LONG).show()
         } finally {
             pending?.image?.file?.delete()

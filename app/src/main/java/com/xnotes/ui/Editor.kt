@@ -1917,6 +1917,12 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         dismissSelectionMenu()
     }
 
+    override fun canEditSelectedInk(): Boolean {
+        val items = controller.selectedItems()
+        return com.xnotes.platform.FormulaDraft.accepts(items) &&
+            (items.firstOrNull() is com.xnotes.core.model.Stroke || (items.singleOrNull() as? ImageItem)?.formula != null)
+    }
+
     override fun canRestoreFormulaInk(): Boolean = (controller.selectedItems().singleOrNull() as? ImageItem)?.let { !it.locked && it.formula?.ink != null } == true
 
     override fun restoreFormulaInk() {

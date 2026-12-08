@@ -527,6 +527,12 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         dismissSelectionMenu()
     }
 
+    override fun canEditSelectedInk(): Boolean {
+        val items = selection.items
+        return com.xnotes.platform.FormulaDraft.accepts(items) &&
+            (items.firstOrNull() is com.xnotes.core.model.Stroke || (items.singleOrNull() as? ImageItem)?.formula != null)
+    }
+
     override fun canRestoreFormulaInk(): Boolean = (selection.items.singleOrNull() as? ImageItem)?.let { !it.locked && it.formula?.ink != null } == true
 
     override fun restoreFormulaInk() {

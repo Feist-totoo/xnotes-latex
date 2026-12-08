@@ -13,9 +13,12 @@ class FormulaInk(val reference: Rect, strokes: List<Stroke>) {
         return strokes.map { Stroke(it).also { copy -> copy.applyTransform(transform); copy.group = it.group; copy.sync = it.sync } }
     }
     companion object {
+        const val MAX_STROKES = 1000
+        const val MAX_SAMPLES = 200_000
+
         fun valid(reference: Rect?, strokes: List<Stroke>): FormulaInk? = reference?.takeIf {
             listOf(it.x, it.y, it.w, it.h).all(Double::isFinite) && it.w > 0 && it.h > 0
-        }?.takeIf { strokes.size in 1..256 && strokes.sumOf { s -> s.sampleCount.toLong() } <= 100_000 &&
+        }?.takeIf { strokes.size in 1..MAX_STROKES && strokes.sumOf { s -> s.sampleCount.toLong() } <= MAX_SAMPLES &&
             strokes.all { s -> s.sampleCount > 0 && s.samples.all { p -> p.x.isFinite() && p.y.isFinite() && p.pressure.isFinite() } } }
             ?.let { FormulaInk(it, strokes) }
     }

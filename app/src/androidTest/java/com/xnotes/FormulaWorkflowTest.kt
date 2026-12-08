@@ -308,6 +308,79 @@ class FormulaWorkflowTest {
         }
     }
 
+    @Test fun editLongSelectedInkBeforeRecognition() {
+        val ed = editor()
+        val original = (0..270).map { i -> line(50.0+i, 100.0, 52.0+i, 108.0) }
+        compose.runOnIdle {
+            ed.newNote()
+            ed.state.document.pages.first().items.addAll(original)
+            ed.state.refreshAllInk()
+            ed.controller.selectPlaced(0, original)
+        }
+        compose.onNodeWithContentDescription("修改原笔记").performClick()
+        compose.onNodeWithTag("formula-edit-ink").assertIsDisplayed()
+        compose.onNodeWithText("×").performClick()
+        compose.runOnIdle {
+            assertEquals(original, ed.state.document.pages.first().items.toList())
+            val draft = ed.createFormulaDraft()!!
+            assertEquals(271, draft.editableInk().size)
+        }
+    }
+
+    @Test fun failedConversionOpensOriginalInkEditor() {
+        val ed = editor()
+        val original = line(100.0, 120.0, 180.0, 140.0).apply {
+            // Keep the source samples, but leave no visible foreground for OCR.
+            cuts = listOf(com.xnotes.core.model.CutEdge(80.0, 0.0, 1.0, 0.0))
+        }
+        assertTrue(original.visibleRuns().isEmpty())
+        compose.runOnIdle {
+            ed.newNote()
+            ed.state.document.pages.first().items.add(original)
+            ed.state.refreshAllInk()
+            ed.controller.selectPlaced(0, listOf(original))
+        }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.formula_convert)).performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("formula-edit-ink").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("formula-edit-ink").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(original), ed.state.document.pages.first().items.toList()) }
+    }
+
+    @Test fun recognizeOneLongHandwrittenSelection() {
+        val fixture = File(compose.activity.filesDir, "long-formula-traces.json")
+        org.junit.Assume.assumeTrue(fixture.isFile)
+        val data = org.json.JSONArray(fixture.readText())
+        val ink = (0 until data.length()).map { i ->
+            val points = data.getJSONArray(i)
+            Stroke(Tool.PEN, ToolConfig(), (0 until points.length()).map { j ->
+                val p = points.getJSONArray(j)
+                Sample(40.0 + p.getDouble(0) * .6, 150.0 + p.getDouble(1) * .6, 1.0)
+            })
+        }
+        val ed = editor()
+        compose.runOnIdle {
+            ed.newNote()
+            ed.state.document.pages.first().items.addAll(ink)
+            ed.state.refreshAllInk()
+            ed.controller.selectPlaced(0, ink)
+        }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.formula_convert)).performClick()
+        compose.waitUntil(75_000) { ed.state.document.pages.first().items.filterIsInstance<ImageItem>().isNotEmpty() }
+        compose.runOnIdle {
+            val formula = ed.state.document.pages.first().items.filterIsInstance<ImageItem>().single().formula!!
+            // The externally supplied double-integral sample is one selection.
+            assertTrue(formula.latex.startsWith("\\int_{0}^{\\pi/2}d\\theta\\int_{0}^{\\frac{1}{"))
+            assertTrue(formula.latex.contains("e^{r^{2}("))
+            assertTrue(formula.latex.endsWith(")^{2}}dr"))
+            android.util.Log.i("LongInkSample", formula.latex)
+            assertEquals(ink.size, formula.ink!!.strokes.size)
+        }
+        compose.onNodeWithContentDescription("修改原笔记").performClick()
+        compose.onNodeWithTag("formula-edit-ink").assertIsDisplayed()
+    }
+
     private fun cutLine(session: com.xnotes.ui.ImageCutSession, a: Pt, b: Pt) {
         val start = session.screen(a); val end = session.screen(b)
         compose.onNodeWithTag("image-cut-canvas").performTouchInput {

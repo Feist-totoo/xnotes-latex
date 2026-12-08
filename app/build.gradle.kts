@@ -36,8 +36,8 @@ android {
         applicationId = "com.xnotes.latex"
         minSdk = 26
         targetSdk = 36
-        versionCode = 84
-        versionName = "0.9.8-latex.14-axis-lock"
+        versionCode = 85
+        versionName = "0.9.8-latex.15-long-ink"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")

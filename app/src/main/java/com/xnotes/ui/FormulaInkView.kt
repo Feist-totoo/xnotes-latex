@@ -105,7 +105,7 @@ internal class FormulaInkView(context: Context, private val box: Rect, val color
         sample(event.getX(index), event.getY(index), erase)
         if (action == MotionEvent.ACTION_UP) {
             finishPen()
-            if (pending != ink && pending.size <= 256 && pending.sumOf { it.sampleCount.toLong() } <= 100000) {
+            if (pending != ink && pending.size <= com.xnotes.core.model.FormulaInk.MAX_STROKES && pending.sumOf { it.sampleCount.toLong() } <= com.xnotes.core.model.FormulaInk.MAX_SAMPLES) {
                 ink = pending
                 commit(ink)
             }

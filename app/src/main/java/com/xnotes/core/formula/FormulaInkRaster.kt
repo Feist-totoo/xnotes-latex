@@ -6,7 +6,7 @@ import kotlin.math.abs
 /** Canonical, pressure-independent pen centerlines used by the handwriting model. */
 object FormulaInkRaster {
     const val SIZE = 224
-    fun pixels(strokes: List<List<Pt>>): FloatArray {
+    fun pixels(strokes: List<List<Pt>>, verticalStretch: Double = 1.0): FloatArray {
         var count = 0L
         var left = Double.POSITIVE_INFINITY; var top = Double.POSITIVE_INFINITY
         var right = Double.NEGATIVE_INFINITY; var bottom = Double.NEGATIVE_INFINITY
@@ -17,12 +17,12 @@ object FormulaInkRaster {
         require(count > 0)
         val width = right-left; val height = bottom-top
         require(width.isFinite() && height.isFinite())
-        val scale = minOf(SIZE / width.coerceAtLeast(1e-9), SIZE / height.coerceAtLeast(1e-9))
+        val scale = minOf(SIZE / width.coerceAtLeast(1e-9), SIZE / (height * verticalStretch).coerceAtLeast(1e-9))
         val pixels = FloatArray(3 * SIZE * SIZE)
         fun mark(x: Int, y: Int) { if (x in 0 until SIZE && y in 0 until SIZE) pixels[y * SIZE + x] = 1f }
         fun line(a: Pt, b: Pt) {
-            var x = ((a.x - left) * scale).toInt(); var y = ((a.y - top) * scale).toInt()
-            val endX = ((b.x - left) * scale).toInt(); val endY = ((b.y - top) * scale).toInt()
+            var x = ((a.x - left) * scale).toInt().coerceIn(0, SIZE - 1); var y = ((a.y - top) * scale * verticalStretch).toInt().coerceIn(0, SIZE - 1)
+            val endX = ((b.x - left) * scale).toInt().coerceIn(0, SIZE - 1); val endY = ((b.y - top) * scale * verticalStretch).toInt().coerceIn(0, SIZE - 1)
             val dx = abs(endX - x); val dy = abs(endY - y)
             val sx = if (x < endX) 1 else -1; val sy = if (y < endY) 1 else -1
             var error = dx - dy

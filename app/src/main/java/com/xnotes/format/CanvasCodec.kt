@@ -843,7 +843,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
             "strokes" -> if (p.peek() != JsonPull.Token.BEGIN_ARRAY) p.skipValue() else {
                 p.beginArray()
                 while (p.hasNext()) {
-                    if (++count > 256 || samples > 100_000) { valid = false; p.skipValue(); continue }
+                    if (++count > com.xnotes.core.model.FormulaInk.MAX_STROKES || samples > com.xnotes.core.model.FormulaInk.MAX_SAMPLES) { valid = false; p.skipValue(); continue }
                     val parsed = ArrayList<CanvasItem>()
                     parseItem(p, parsed, ArrayList(), GlueRead(), allowInk = false)
                     val stroke = parsed.singleOrNull() as? Stroke

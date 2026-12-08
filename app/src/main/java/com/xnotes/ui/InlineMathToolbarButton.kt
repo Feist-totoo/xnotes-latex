@@ -20,6 +20,8 @@ fun ImageCutToolbarButton(host: SelectionMenuHost) {
 @Composable
 fun SelectedInkRenderButton(host: SelectionMenuHost) {
     var draft by remember(host) { mutableStateOf<com.xnotes.platform.FormulaDraft?>(null) }
+    var repair by remember(host) { mutableStateOf<com.xnotes.platform.FormulaDraft?>(null) }
     ToolbarIcon(Icons.Outlined.Functions, "渲染选中笔记", enabled = draft == null && host.canConvertFormula()) { draft = host.createFormulaDraft() }
-    draft?.let { current -> if (current.originalFormula != null) FormulaInkEditor(current, host.selectionMenuRect, host.toolConfig(com.xnotes.core.tools.Tool.ERASER)) { draft = null } else DirectFormulaConversion(current) { draft = null } }
+    draft?.let { current -> if (current.originalFormula != null) FormulaInkEditor(current, host.selectionMenuRect, host.toolConfig(com.xnotes.core.tools.Tool.ERASER)) { draft = null } else DirectFormulaConversion(current, onNeedsEdit = { repair = current }) { draft = null } }
+    repair?.let { FormulaInkEditor(it, host.selectionMenuRect, host.toolConfig(com.xnotes.core.tools.Tool.ERASER)) { repair = null } }
 }

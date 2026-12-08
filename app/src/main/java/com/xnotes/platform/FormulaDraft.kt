@@ -56,11 +56,12 @@ class FormulaDraft(
         return surface.bitmap
     }
 
-    fun editableInk(): List<Stroke> = previous?.let { item -> item.formula?.ink?.restore(item)?.onEach { it.applyTransform(com.xnotes.core.geometry.Affine.rotateAbout(item.rect.center, -item.angle)) } }.orEmpty()
+    fun editableInk(): List<Stroke> = if (hasPenInput) strokes else previous?.let { item -> item.formula?.ink?.restore(item)?.onEach { it.applyTransform(com.xnotes.core.geometry.Affine.rotateAbout(item.rect.center, -item.angle)) } }.orEmpty()
 
     fun render(raw: String): RenderedFormula = FormulaTypesetter.render(raw, color, originalFormula?.pointSize ?: 24.0)
 
     fun block(rendered: RenderedFormula, keepInk: Boolean): ImageItem {
+        require(keepInk || strokes.sumOf { it.sampleCount.toLong() } <= com.xnotes.core.model.FormulaInk.MAX_SAMPLES)
         imageDir.mkdirs()
         val file = File(imageDir, "formula-${UUID.randomUUID()}.png")
         file.outputStream().use { check(rendered.bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
@@ -78,7 +79,7 @@ class FormulaDraft(
     companion object {
         fun accepts(items: List<CanvasItem>): Boolean =
             (items.singleOrNull() as? ImageItem)?.let { !it.locked } == true ||
-                (items.isNotEmpty() && items.size <= 1000 && items.all { it is Stroke && it.sampleCount > 0 && !it.locked })
+                (items.isNotEmpty() && items.size <= com.xnotes.core.model.FormulaInk.MAX_STROKES && items.all { it is Stroke && it.sampleCount > 0 && !it.locked })
     }
 }
 
