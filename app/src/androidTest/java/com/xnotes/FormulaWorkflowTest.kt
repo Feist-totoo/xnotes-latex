@@ -232,6 +232,59 @@ class FormulaWorkflowTest {
         }
     }
 
+    @Test fun lockScrollingAndFillWidthOnBothCanvases() {
+        val ed = editor()
+        fun click(label: Int) = compose.onNodeWithContentDescription(compose.activity.getString(label)).performClick()
+        for (infinite in listOf(false, true)) {
+            compose.runOnIdle {
+                canvasMode(ed, infinite)
+                ed.newNote()
+                if (infinite) {
+                    ed.infinite.replaceDocument(com.xnotes.core.infinite.InfiniteDocument())
+                    ed.infinite.document.add(line(10.0, 10.0, 510.0, 2010.0))
+                    ed.infinite.armTool(Tool.PAN)
+                } else ed.controller.setTool(Tool.PAN)
+            }
+            click(R.string.fill_view_width)
+            fun scroll() = if (infinite) ed.infinite.viewport.scrollY else ed.state.scrollY
+            fun swipe() {
+                val down = SystemClock.uptimeMillis()
+                for ((i, action) in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP).withIndex()) {
+                    val event = MotionEvent.obtain(down, down + 16L * i, action, 420f, 500f - i * 80f, 0)
+                    if (infinite) ed.infinite.view.input!!.invoke(event) else ed.view.input!!.invoke(event)
+                    event.recycle()
+                }
+            }
+            compose.runOnIdle {
+                if (infinite) {
+                    val v = ed.infinite.viewport
+                    assertEquals(v.widthPx - v.insetLeft - v.insetRight, ed.infinite.document.contentBounds()!!.w * v.zoom, 0.01)
+                } else {
+                    assertEquals(ed.state.clearW, ed.state.pageRects.first().w * ed.state.zoom, 0.01)
+                }
+            }
+            click(R.string.lock_scrolling)
+            compose.runOnIdle {
+                val before = scroll()
+                swipe()
+                assertEquals(before, scroll(), 0.001)
+                if (!infinite) {
+                    ed.controller.setTool(Tool.PEN)
+                    val count = ed.state.document.pages.first().items.size
+                    gesture(ed, listOf(Pt(70.0, 80.0), Pt(100.0, 90.0), Pt(130.0, 100.0)))
+                    assertEquals(count + 1, ed.state.document.pages.first().items.size)
+                    ed.controller.setTool(Tool.PAN)
+                }
+            }
+            click(R.string.unlock_scrolling)
+            compose.runOnIdle {
+                val before = scroll()
+                swipe()
+                assertTrue("Unlocked swipe should move this canvas", scroll() > before)
+            }
+        }
+    }
+
     private fun cutLine(session: com.xnotes.ui.ImageCutSession, a: Pt, b: Pt) {
         val start = session.screen(a); val end = session.screen(b)
         compose.onNodeWithTag("image-cut-canvas").performTouchInput {

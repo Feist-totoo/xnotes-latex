@@ -6729,6 +6729,18 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
 
     fun zoomIn() { state.zoomByStep(true); afterView() }
     fun zoomOut() { state.zoomByStep(false); afterView() }
+    fun toggleScrollLock() {
+        controller.stopViewMotion()
+        state.scrollLocked = !state.scrollLocked
+        afterView()
+    }
+
+    fun fillWidth() {
+        controller.stopViewMotion()
+        state.fillRowWidth()
+        afterView()
+    }
+
     fun fitWidth() { state.fitWidth(); afterView() }
     fun fitHeight() { state.fitHeight(); afterView() }
     fun fitPage() { state.fitPage(); afterView() }

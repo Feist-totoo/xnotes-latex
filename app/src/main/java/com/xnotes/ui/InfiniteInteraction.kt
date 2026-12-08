@@ -1,5 +1,9 @@
 package com.xnotes.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
@@ -168,6 +172,8 @@ class InfiniteInteraction(
     /** Tool the stylus side button arms while it is held; null leaves the button alone. */
     var penButtonTool: Tool? = Tool.ERASER
 
+    var scrollLocked by mutableStateOf(false)
+
     /** Zoom lock: a pinch pans without changing the zoom, mirroring the paged canvas. */
     var zoomLocked: Boolean = false
 
@@ -324,6 +330,7 @@ class InfiniteInteraction(
     // Pinch.
     private var pinchInitDist = 1.0
     private var pinchInitZoom = 1.0
+    private var pinchStartMid = Pt.ZERO
     private var pinchAnchorContent = Pt.ZERO
 
     // The view as this touch went down, put back if Android takes the touch back (see takeBackTouch).
@@ -1942,6 +1949,7 @@ class InfiniteInteraction(
         Pt(vx, vy).distanceTo(panDownAt) <= TAP_SLOP_PX
 
     private fun extendPan(vx: Double, vy: Double) {
+        if (scrollLocked) return
         trackVelocity(vx, vy)
         onUserMovedView()
         if (singleFingerPanAllowed()) viewport.panByViewport(vx - lastPan.x, vy - lastPan.y)
@@ -1952,9 +1960,9 @@ class InfiniteInteraction(
 
     // Once zoom is locked the zoomLockPan preference decides which pans still move the view; an
     // unlocked view always pans. Mirrors the paged canvas so one preference governs both surfaces.
-    private fun singleFingerPanAllowed(): Boolean = !(zoomLocked && zoomLockPan != "single")
+    private fun singleFingerPanAllowed(): Boolean = !scrollLocked && !(zoomLocked && zoomLockPan != "single")
 
-    private fun pinchPanAllowed(): Boolean = !(zoomLocked && zoomLockPan == "none")
+    private fun pinchPanAllowed(): Boolean = !scrollLocked && !(zoomLocked && zoomLockPan == "none")
 
     // --- pinch ---
 
@@ -1964,6 +1972,7 @@ class InfiniteInteraction(
         val a = Pt(e.getX(0).toDouble(), e.getY(0).toDouble())
         val b = Pt(e.getX(1).toDouble(), e.getY(1).toDouble())
         val mid = (a + b) * 0.5
+        pinchStartMid = mid
         pinchInitDist = a.distanceTo(b).coerceAtLeast(1.0)
         pinchInitZoom = viewport.zoom
         pinchAnchorContent = viewport.viewportToContent(mid)
@@ -1983,9 +1992,10 @@ class InfiniteInteraction(
         // time: the content under the fingers stays under the fingers whether they spread or slide.
         // A locked zoom keeps the zoom it started at, so the pinch is a pan and nothing else.
         viewport.zoom = if (zoomLocked) pinchInitZoom else pinchInitZoom * (dist / pinchInitDist)
-        if (pinchPanAllowed()) {
-            viewport.scrollX = pinchAnchorContent.x - mid.x / viewport.zoom
-            viewport.scrollY = pinchAnchorContent.y - mid.y / viewport.zoom
+        if (pinchPanAllowed() || scrollLocked) {
+            val focus = if (scrollLocked) pinchStartMid else mid
+            viewport.scrollX = pinchAnchorContent.x - focus.x / viewport.zoom
+            viewport.scrollY = pinchAnchorContent.y - focus.y / viewport.zoom
         }
         lastPan = mid
         onViewChanged()

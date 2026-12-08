@@ -1,5 +1,9 @@
 package com.xnotes.canvas
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+
 import com.xnotes.core.geometry.Affine
 import com.xnotes.core.geometry.Pt
 import com.xnotes.core.geometry.Rect
@@ -443,6 +447,8 @@ class CanvasState(
      *  the gesture ends. */
     var zoomingInProgress: Boolean = false
 
+    var scrollLocked by mutableStateOf(false)
+
     /** When true, zoom is fixed (pinch pans only, zoom buttons/fit are no-ops). */
     var zoomLocked: Boolean = false
     /** Paginated only: pages move up and down freely and pinches never snap to a fit (the View menu toggle). */
@@ -822,6 +828,7 @@ class CanvasState(
     }
 
     fun scrollBy(dx: Double, dy: Double) {
+        if (scrollLocked) return
         scrollX += dx
         scrollY += dy
         clampScroll()
@@ -1040,6 +1047,21 @@ class CanvasState(
         scrollY = anchor.y * z - focus.y
         invalidateCachesForZoom()
         clampScroll()
+    }
+
+    fun fillRowWidth() {
+        if (zoomLocked || document.pages.isEmpty() || clearW <= 0) return
+        val row = rowBounds(rowOf(currentPageIndex()))
+        if (row.w <= 0) return
+        val focus = clearCenter()
+        val anchorY = viewportToContent(focus).y
+        zoom = (clearW / row.w).coerceIn(minZoom, maxZoom)
+        scrollX = row.centerX * zoom - focus.x
+        scrollY = anchorY * zoom - focus.y
+        fitHeightActive = false
+        fitWidthActive = zoom == fitWidthZoom()
+        clampScroll()
+        invalidateCachesForZoom()
     }
 
     fun fitWidth() {

@@ -128,6 +128,7 @@ fun Toolbar(
         InlineMathToolbarButton(editor.inlineMath)
         ImageCutToolbarButton(editor)
         SelectedInkRenderButton(editor)
+        ViewportButtons(editor.state.scrollLocked, !editor.zoomLocked, editor::toggleScrollLock, editor::fillWidth)
         // The bar is driven by the user-customisable layout; separators sit between non-empty
         // sections, and each item dispatches to its renderer (see ToolbarItemView).
         editor.toolbarLayout.visibleSections.forEachIndexed { si, section ->
@@ -729,3 +730,9 @@ private fun FitMenu(editor: Editor) {
     }
 }
 
+
+@Composable
+internal fun ViewportButtons(locked: Boolean, canFit: Boolean, toggleLock: () -> Unit, fit: () -> Unit) {
+    ToolbarIcon(XnotesIcons.lock, stringResource(if (locked) R.string.unlock_scrolling else R.string.lock_scrolling), active = locked, onClick = toggleLock)
+    ToolbarIcon(XnotesIcons.fillWidth, stringResource(R.string.fill_view_width), enabled = canFit, onClick = fit)
+}

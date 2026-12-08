@@ -169,7 +169,7 @@ class CanvasView @JvmOverloads constructor(
     // horizontal scrubber along the bottom whose thumb is the current row; dragging snaps per row.
 
     /** True when the scrollbar has anything to scroll for the current view. */
-    private fun scrollbarActive(st: CanvasState): Boolean = scrollbarEnabled &&
+    private fun scrollbarActive(st: CanvasState): Boolean = scrollbarEnabled && !st.scrollLocked &&
         if (st.verticalScroll) st.maxScrollY() > st.minScrollY() else st.rowRanges().size > 1
 
     /** Thumb length (viewport px): the viewport's share of the content, floored for grabbability. */
@@ -216,6 +216,7 @@ class CanvasView @JvmOverloads constructor(
                 return true
             }
             MotionEvent.ACTION_MOVE -> if (scrollbarDragging) {
+                if (st.scrollLocked) return true
                 val pos = if (st.verticalScroll) e.y else e.x
                 val delta = pos - scrollbarLastY
                 scrollbarLastY = pos

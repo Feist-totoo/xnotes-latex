@@ -1001,7 +1001,7 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
     }
 
     override fun panWhileEditing(dxFinger: Float, dyFinger: Float) {
-        if (editingLabel == null) return
+        if (editingLabel == null || interaction.scrollLocked) return
         viewport.panByViewport(dxFinger.toDouble(), dyFinger.toDouble())
         onViewChanged()
         view.publish()
@@ -2385,6 +2385,24 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
             saved != null -> viewport.apply(saved)
             else -> document.contentBounds()?.let { viewport.fit(it) } ?: viewport.centerOn(0.0, 0.0)
         }
+        onViewChanged()
+        view.publish()
+    }
+
+    fun toggleScrollLock() {
+        interaction.stopFling()
+        interaction.scrollLocked = !interaction.scrollLocked
+    }
+
+    fun fillWidth() {
+        if (zoomLocked) return
+        val bounds = document.contentBounds() ?: return
+        val width = viewport.widthPx - viewport.insetLeft - viewport.insetRight
+        if (width <= 0 || bounds.w <= 0) return
+        interaction.stopFling()
+        val y = viewport.centerContent.y.takeIf { it in bounds.top..bounds.bottom } ?: bounds.centerY
+        viewport.zoom = width / bounds.w
+        viewport.centerOn(bounds.centerX, y)
         onViewChanged()
         view.publish()
     }

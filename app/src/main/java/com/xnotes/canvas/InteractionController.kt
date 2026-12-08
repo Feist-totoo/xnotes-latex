@@ -348,6 +348,7 @@ class InteractionController(
     // PINCH
     private var pinchInitDist = 1.0
     private var pinchInitZoom = 1.0
+    private var pinchStartMid = Pt.ZERO
     private var pinchAnchorContent = Pt.ZERO
 
     // RULER (transient screen-space straightedge; no model/undo state)
@@ -4034,8 +4035,8 @@ class InteractionController(
 
     // When zoom is locked, the zoomLockPan preference decides which pan gestures still move the
     // viewport: "single" keeps both, "double" drops the single finger, "none" freezes the page.
-    private fun singleFingerPanAllowed(): Boolean = !(state.zoomLocked && zoomLockPan != "single")
-    private fun pinchPanAllowed(): Boolean = !(state.zoomLocked && zoomLockPan == "none")
+    private fun singleFingerPanAllowed(): Boolean = !state.scrollLocked && !(state.zoomLocked && zoomLockPan != "single")
+    private fun pinchPanAllowed(): Boolean = !state.scrollLocked && !(state.zoomLocked && zoomLockPan == "none")
 
     private fun beginPan(vx: Double, vy: Double, fromPenButton: Boolean = false) {
         mode = PointerMode.PAN
@@ -4045,6 +4046,7 @@ class InteractionController(
     }
 
     private fun extendPan(vx: Double, vy: Double) {
+        if (state.scrollLocked) return
         trackVelocity(vx, vy)
         onUserMovedView?.invoke()
         val dx = -(vx - lastPan.x)
@@ -4262,11 +4264,20 @@ class InteractionController(
     }
 
     private fun startFling(fingerVel: Pt) {
+        if (state.scrollLocked) return
         if (fingerVel.length() < FLING_MIN_START) return
         flingVel = Pt(-fingerVel.x, -fingerVel.y) // scroll moves opposite the finger
         flinging = true
         lastFlingMs = System.nanoTime() / 1_000_000L
         choreographer.postFrameCallback(flingFrame)
+    }
+
+    fun stopViewMotion() {
+        stopFling()
+        stopPageFlipAnimation()
+        state.flipOffsetX = 0.0
+        clearOverscroll()
+        panVel = Pt.ZERO
     }
 
     private fun stopFling() {
@@ -4443,6 +4454,7 @@ class InteractionController(
         val a = Pt(e.getX(0).toDouble(), e.getY(0).toDouble())
         val b = Pt(e.getX(1).toDouble(), e.getY(1).toDouble())
         val mid = (a + b) * 0.5
+        pinchStartMid = mid
         pinchInitDist = a.distanceTo(b).coerceAtLeast(1.0)
         pinchInitZoom = state.zoom
         pinchAnchorContent = state.viewportToContent(mid)
@@ -4465,7 +4477,12 @@ class InteractionController(
         // within the band (pinch past it to break free). The lock hint surfaces the moment a
         // magnet grabs and is dismissed the moment it breaks free. A locked pinch is pan-only,
         // so it never snaps.
-        val z = if (state.zoomLocked) pinchInitZoom else state.snapZoomToFit(raw)
+        val z = when {
+            state.zoomLocked -> pinchInitZoom
+            state.scrollLocked && raw == pinchInitZoom -> pinchInitZoom
+            else -> state.snapZoomToFit(raw)
+        }
+        val zoomChanged = z != state.zoom
         // A two-finger pan held at its zoom (locked, or on a fit magnet) keeps prefetching like a one-finger one.
         if (z != pinchInitZoom) state.zoomingInProgress = true
         state.zoom = z
@@ -4474,9 +4491,10 @@ class InteractionController(
             if (!wasFit && nowFit) onFitWidthSnapped()
             else if (wasFit && !nowFit) onFitWidthReleased()
         }
-        if (pinchPanAllowed()) {
-            val targetX = pinchAnchorContent.x * z - mid.x
-            val targetY = pinchAnchorContent.y * z - mid.y
+        if (pinchPanAllowed() || (state.scrollLocked && zoomChanged)) {
+            val focus = if (state.scrollLocked) pinchStartMid else mid
+            val targetX = pinchAnchorContent.x * z - focus.x
+            val targetY = pinchAnchorContent.y * z - focus.y
             state.scrollX = targetX
             state.scrollY = targetY
             state.clampScroll()

@@ -1177,4 +1177,7 @@
     <string name="toolbar_size_compact">Compact</string>
     <string name="toolbar_size_regular">Regular</string>
     <string name="toolbar_size_comfortable">Comfortable</string>
+    <string name="lock_scrolling">Lock scrolling</string>
+    <string name="unlock_scrolling">Unlock scrolling</string>
+    <string name="fill_view_width">Fill available width</string>
 </resources>
