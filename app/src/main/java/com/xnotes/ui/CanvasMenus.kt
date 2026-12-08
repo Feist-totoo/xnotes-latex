@@ -71,6 +71,7 @@ import kotlin.math.roundToInt
  * for the tool popups.
  */
 interface SelectionMenuHost : SwatchHost {
+    fun toolConfig(tool: com.xnotes.core.tools.Tool): com.xnotes.core.tools.ToolConfig
     fun canConvertFormula(): Boolean
     fun createFormulaDraft(): com.xnotes.platform.FormulaDraft?
     /** Where the settled selection sits in viewport pixels, or null to hide the bar. */
@@ -359,7 +360,7 @@ fun SelectionMenu(
             }
         }
     }
-    editDraft?.let { draft -> FormulaInkEditor(draft, host.selectionMenuRect) { editDraft = null } }
+    editDraft?.let { draft -> FormulaInkEditor(draft, host.selectionMenuRect, host.toolConfig(com.xnotes.core.tools.Tool.ERASER)) { editDraft = null } }
     formulaDraft?.let { draft -> DirectFormulaConversion(draft) { formulaDraft = null } }
 }
 
