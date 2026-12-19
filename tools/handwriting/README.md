@@ -103,3 +103,24 @@ Q5 measurements are recorded separately in the report.
 cancellation, and same-three-case cold/warm/reload times. `caseIds` on
 OfflineStrokeBenchmarkTest restricts a run to named regression witnesses and adds
 `-selected` to its output; selected fixes are not a new accuracy benchmark.
+
+## V16 offline fine-tuning experiment
+
+See the [paired evaluation](../../docs/benchmarks/undergraduate-finetune/README.md)
+for scores and the exact run order. Reuse the MathWriting archive, Q8 graphs,
+GryphOne codec and v3–v5 sample manifests prepared above, including
+`prepare_v5_confirmation.py`. Use the vocabulary and subject packs from
+`ca5d76f` and the pinned Python and Node dependencies. No Android device or
+network connection is used for this experiment.
+
+`prepare_finetune.py` selects distinct human formulas from the official splits.
+`finetune_heads.py cache` extracts masked vectors from the frozen decoder for
+TRAIN and VALID only. The training step fits the symbol and modifier projections,
+replaces their quantized weights and verifies the frozen parameters. The candidate
+and all intermediate data stay under `build/ocr-adaptation`. Start with a new
+output directory if the rasterizer, feature extraction, model, or scoring settings
+change. Cached features and resumed predictions are for a single configuration.
+
+`evaluate_finetune.py` runs whole-line CPU inference and compares the paired
+MathML matches. Even a passing screen requires separate Android evaluation before
+changing the distributed model or APK.

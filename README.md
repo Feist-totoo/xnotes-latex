@@ -1,4 +1,17 @@
-# xnotes LaTeX — 离线公式白板
+# Xnotes LaTeX · 白板上的公式小组件
+
+感谢 [Xnotes](https://github.com/shardulvs/xnotes-android) 的作者 [shardulvs](https://github.com/shardulvs) 和所有开源贡献者。手写、笔记、选区和白板来自 Xnotes。本仓库是社区分支，在原有编辑器中嵌入了一个手写转 LaTeX 的小组件，同时扩展了切图和视图控制功能。
+
+**v16 预发布版**　[下载 Android APK](https://github.com/Feist-totoo/xnotes-latex/releases/download/v0.9.8-latex.16-subject-weights/xnotes-latex-0.9.8-latex.16-subject-weights.apk) · [发布说明与十个学科包](https://github.com/Feist-totoo/xnotes-latex/releases/tag/v0.9.8-latex.16-subject-weights) · [原笔迹编辑说明](docs/CONFIRMED_FORMULA_EDIT.md)
+
+1. 首次打开「偏好设置 → 离线 OCR 设置」，下载约 32 MB 模型。之后可断网识别，笔迹留在设备上。
+2. 开启顶部 Σ，写完后点 ✓ 排版，或用分号保留本段手写。也可以用套索圈出已有笔迹，点 Σ 在原位排版。
+3. 用选择工具移动公式块。选中后点「修改原笔记」可以补写或擦除，也能切换至 TeX 编辑源码。实际改动源码后，该块将转为源码编辑模式。
+
+复杂公式仍需校对。[128 条手写笔迹对照实验](docs/benchmarks/undergraduate-finetune/README.md)中，v16 模型与实验模型各正确 73 条。此次同步保留原 APK 和离线模型，未发布实验权重。
+
+<details>
+<summary>早期版本及验证记录</summary>
 
 **v10 修复版**：[下载 APK](https://github.com/Feist-totoo/xnotes-latex/releases/download/v0.9.8-latex.10-live-ink/xnotes-latex-0.9.8-latex.10-live-ink.apk) · [原因与验证边界](docs/LIVE_INK_FIX.md)。修复旧前缓冲回调隐藏新笔迹，以及延迟接管未立即重绘已有笔画的问题。沿用 v9 功能与离线包，可覆盖升级。
 
@@ -12,6 +25,8 @@
 - 图片仍用剪刀原位划线切块，双侧主题色 30% 蒙版、独立拖动、连续切分与撤销。
 - 本次不声明模型准确率提升。历史 v7 的真实高数/线代结构匹配 **95/160**；[历史测试](docs/benchmarks/v7-offline-sidebar/)与[v9 测试报告](docs/benchmarks/v9-confirm/TEST-REPORT.json)。模拟器验证不能代替三星/S Pen 真机流畅度测试。
 - 代码 AGPL-3.0，保留上游署名；模型、运行库和学科包沿用其附带许可证。测试笔迹不进入 APK。下方为上游介绍。
+
+</details>
 
 ---
 
